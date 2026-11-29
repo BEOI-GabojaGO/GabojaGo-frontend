@@ -1,8 +1,8 @@
 import type { LocationOption } from "@/lib/flight-types";
 
-// ponytail: 백엔드 V4 시드(GabojaGoBack/.../db/migration/V4__seed_asia_locations.sql)의 복사본이다.
-// 1단계(프론트 데이터 + 프론트 검색) 비교용. 2단계에서 GET /api/v1/locations로 교체하고 이 파일을 지운다.
-// 그 전까지 공항을 추가·수정하면 백엔드 시드도 함께 바꿔야 검색 요청 검증을 통과한다.
+// ponytail: 백엔드 V4·V17 시드(GabojaGoBack/.../db/migration/V4__seed_asia_locations.sql, V17__seed_popular_direct_destinations.sql)의 복사본이다.
+// 1단계(프론트 데이터 + 프론트 검색) 비교용. 2단계에서 GET /api/v1/locations로 교체하고 이 파일을 지운다(다음 작업, 2026-11-29 결정).
+// 그 전까지 백엔드가 도시·공항을 추가·수정하면 여기도 함께 바꿔야 검색·자동완성에 나온다(V17은 2026-11-29 반영).
 
 type Airport = [code: string, nameKo: string, nameEn: string];
 type City = [
@@ -94,6 +94,34 @@ const CITIES: City[] = ([
   ["VTE", "비엔티안", "Vientiane", "라오스", 440, [["VTE", "왓따이 국제공항", "Wattay International Airport"]]],
 
   ["DEL", "델리", "Delhi", "인도", 450, [["DEL", "인디라 간디 국제공항", "Indira Gandhi International Airport"]]],
+
+  // 백엔드 V17__seed_popular_direct_destinations.sql과 같은 내용(2026-11-27, 한국 출발 인기 직항 22곳).
+  ["UKB", "고베", "Kobe", "일본", 460, [["UKB", "고베 공항", "Kobe Airport"]]],
+  ["KMJ", "구마모토", "Kumamoto", "일본", 470, [["KMJ", "구마모토 공항", "Kumamoto Airport"]]],
+  ["MYJ", "마쓰야마", "Matsuyama", "일본", 480, [["MYJ", "마쓰야마 공항", "Matsuyama Airport"]]],
+  ["TAK", "다카마쓰", "Takamatsu", "일본", 490, [["TAK", "다카마쓰 공항", "Takamatsu Airport"]]],
+  ["HIJ", "히로시마", "Hiroshima", "일본", 500, [["HIJ", "히로시마 공항", "Hiroshima Airport"]]],
+  ["NGS", "나가사키", "Nagasaki", "일본", 510, [["NGS", "나가사키 공항", "Nagasaki Airport"]]],
+  ["KKJ", "기타큐슈", "Kitakyushu", "일본", 520, [["KKJ", "기타큐슈 공항", "Kitakyushu Airport"]]],
+  ["FSZ", "시즈오카", "Shizuoka", "일본", 530, [["FSZ", "시즈오카 공항", "Shizuoka Airport"]]],
+  ["OIT", "오이타", "Oita", "일본", 540, [["OIT", "오이타 공항", "Oita Airport"]]],
+
+  ["DYG", "장자제", "Zhangjiajie", "중국", 550, [["DYG", "장자제 허화 국제공항", "Zhangjiajie Hehua International Airport"]]],
+  ["SIA", "시안", "Xi'an", "중국", 560, [["XIY", "시안 셴양 국제공항", "Xi'an Xianyang International Airport"]]],
+  ["HGH", "항저우", "Hangzhou", "중국", 570, [["HGH", "항저우 샤오산 국제공항", "Hangzhou Xiaoshan International Airport"]]],
+  ["CTU", "청두", "Chengdu", "중국", 580, [["TFU", "청두 톈푸 국제공항", "Chengdu Tianfu International Airport"]]],
+  ["KMG", "쿤밍", "Kunming", "중국", 590, [["KMG", "쿤밍 창수이 국제공항", "Kunming Changshui International Airport"]]],
+  ["XMN", "샤먼", "Xiamen", "중국", 600, [["XMN", "샤먼 가오치 국제공항", "Xiamen Gaoqi International Airport"]]],
+  ["SYX", "싼야", "Sanya", "중국", 610, [["SYX", "싼야 펑황 국제공항", "Sanya Phoenix International Airport"]]],
+  ["KWL", "구이린", "Guilin", "중국", 620, [["KWL", "구이린 량장 국제공항", "Guilin Liangjiang International Airport"]]],
+  ["HRB", "하얼빈", "Harbin", "중국", 630, [["HRB", "하얼빈 타이핑 국제공항", "Harbin Taiping International Airport"]]],
+
+  ["GUM", "괌", "Guam", "괌", 640, [["GUM", "안토니오 B. 원 팻 국제공항", "Antonio B. Won Pat International Airport"]]],
+
+  ["SPN", "사이판", "Saipan", "북마리아나 제도", 650, [["SPN", "사이판 국제공항", "Saipan International Airport"]]],
+
+  ["TAG", "보홀", "Bohol", "필리핀", 660, [["TAG", "보홀 팡라오 국제공항", "Bohol-Panglao International Airport"]]],
+  ["KLO", "보라카이", "Boracay", "필리핀", 670, [["KLO", "칼리보 국제공항", "Kalibo International Airport"]]],
 ] satisfies City[]).sort((a, b) => a[4] - b[4]);
 
 const MAX_RESULTS = 10;
