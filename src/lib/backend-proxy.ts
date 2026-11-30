@@ -142,7 +142,7 @@ async function requestBackend(request: Request, endpoint: BackendEndpoint) {
   });
 }
 
-async function fetchBackend(endpoint: BackendEndpoint, init: RequestInit) {
+export async function fetchBackend(endpoint: BackendEndpoint, init: RequestInit) {
   const backendUrl = process.env.BACKEND_API_URL;
 
   if (!backendUrl) {

@@ -5,7 +5,7 @@ import { LoginDialog } from "@/components/main/login-dialog";
 import { MainCarousels } from "@/components/main/main-carousels";
 import { BenefitList, MainHeader } from "@/components/main/main-scroll";
 import { SearchPanel } from "@/components/main/search-panel";
-import { readConditionSearchParams } from "@/lib/flight-search-params";
+import { readConditionSearchParams } from "@/lib/flight-search-params.server";
 import "./main.css";
 // 조건 검색 선택기(목록 조건 수정 서랍과 공용).
 import "./condition-picker.css";
@@ -31,7 +31,7 @@ const HERO_IMAGES = [
 export default async function Home({ searchParams }: PageProps<"/">) {
   // 항공권 목록 "수정하기"에서 오면(?search=condition&…) 조건 검색 탭을 그 조건으로 연다.
   const params = await searchParams;
-  const initialCondition = readConditionSearchParams(params);
+  const initialCondition = await readConditionSearchParams(params);
 
   return (
     <div className={`main-page auth-ui ${notoSansKr.variable}`}>
