@@ -7,7 +7,7 @@ import { cityName } from "@/components/flight/search-condition-fields";
 import { Img, prefersReducedMotion, useMediaQuery } from "@/components/main/main-ui";
 import { toSearchQuery, type InitialSearch } from "@/lib/flight-search-params";
 import type { LocationOption, OneWaySearchRequest, TravelClass } from "@/lib/flight-types";
-import { findLocation, searchLocations } from "@/lib/locations";
+import { fetchLocations, findLocation, searchLocations } from "@/lib/locations";
 
 // 메인 조건 검색(search-panel)에서 옮겼다. 선택기 스타일은 src/app/condition-picker.css(.main-page·.flight-page 공용).
 
@@ -460,8 +460,24 @@ function LocationPicker({ label, onSelect, selectedOrigin }: { label: string; on
       [text, region.label, option.code, option.nameKo, option.cityNameKo ?? "", option.countryNameKo].some((value) => value.toLowerCase().includes(q)),
     ),
   })).filter((region) => region.chips.length);
-  // 칩에 없는 시드 도시(방콕 등)도 검색으로 고를 수 있게 기존 검색 결과로 대신한다.
-  const fallback = q && !regions.length ? searchLocations(query) : [];
+  // 칩에 없는 도시(방콕 등)는 검색 결과로 보여 준다. 복사본 결과를 바로 보여 주고, 백엔드 응답(0.25초 뒤 요청)이 오면
+  // 그 결과로 바꾼다. 백엔드가 실패하면 복사본 결과가 남는다(2026-11-30 체감 시험 후 결정).
+  const keyword = q && !regions.length ? query.trim() : "";
+  const [remote, setRemote] = useState<{ keyword: string; items: LocationOption[] } | null>(null);
+  useEffect(() => {
+    if (!keyword) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchLocations(keyword, controller.signal)
+        .then((items) => items && setRemote({ keyword, items }))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [keyword]);
+  const fallback = !keyword ? [] : remote?.keyword === keyword ? remote.items : searchLocations(keyword);
   const chip = (text: string, option: LocationOption) => (
     <button key={`${option.type}-${option.code}`} className="origin-chip" type="button" aria-label={`${text} (${option.code})`} onClick={() => onSelect(option)}>
       {text}

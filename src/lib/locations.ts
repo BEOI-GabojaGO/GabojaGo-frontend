@@ -1,3 +1,4 @@
+import { requestJson } from "@/lib/flight-client";
 import type { LocationOption } from "@/lib/flight-types";
 
 // ponytail: 백엔드 V4·V17 시드(GabojaGoBack/.../db/migration/V4__seed_asia_locations.sql, V17__seed_popular_direct_destinations.sql)의 복사본이다.
@@ -181,6 +182,15 @@ export function popularLocations(): LocationOption[] {
   return CITIES.slice(0, MAX_RESULTS).map((city) =>
     city[5].length > 1 ? toCityOption(city) : toAirportOption(city, city[5][0]),
   );
+}
+
+/**
+ * 백엔드 도시·공항 검색(GET /api/v1/locations, 브라우저 전용). 실패하면 null이고, 부르는 쪽은 이 파일의 복사본 결과를 그대로 쓴다.
+ * 요청이 취소되면(AbortError) 그대로 던진다.
+ */
+export async function fetchLocations(keyword: string, signal?: AbortSignal): Promise<LocationOption[] | null> {
+  const result = await requestJson<LocationOption[]>(`/api/v1/locations?keyword=${encodeURIComponent(keyword)}`, { signal });
+  return result.ok ? result.data : null;
 }
 
 /** 페이지 간에 넘긴 `type:code`(예: `CITY:SEL`, `AIRPORT:ICN`)를 다시 선택지로 바꾼다. */
