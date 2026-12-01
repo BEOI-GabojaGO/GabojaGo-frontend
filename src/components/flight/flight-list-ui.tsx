@@ -277,20 +277,35 @@ export function SortMenu<T extends string>({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const control = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const current = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !control.current?.contains(event.target)) setOpen(false);
+    }
+
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => document.removeEventListener("pointerdown", dismissOutside);
+  }, [open]);
 
   return (
     <div
+      ref={control}
       className={`sort-control ${className}${open ? " is-open" : ""}`}
       data-sort-menu
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         setOpen(false);
-        event.currentTarget.querySelector<HTMLButtonElement>(".sort-trigger")?.focus();
+        trigger.current?.focus();
       }}
     >
       <button
+        ref={trigger}
         className="sort-trigger"
         type="button"
         aria-haspopup="listbox"
@@ -314,6 +329,7 @@ export function SortMenu<T extends string>({
             onClick={() => {
               onChange(option.value);
               setOpen(false);
+              trigger.current?.focus();
             }}
           >
             {option.label}
