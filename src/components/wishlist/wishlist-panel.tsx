@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { EmptyMessage, ErrorAlert } from "@/components/flight/flow-ui";
+import { SortMenu } from "@/components/flight/flight-list-ui";
 import { FlightWishlistCard } from "@/components/wishlist/flight-wishlist-card";
 import { PlaceWishlistCard } from "@/components/wishlist/place-wishlist-card";
 import { useWishlistRemovalToast, type RemovedWishlistItem } from "@/components/wishlist/wishlist-removal-toast";
@@ -19,13 +20,13 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-const FLIGHT_SORT_OPTIONS = {
-  desc: "비싼 가격순",
-  asc: "낮은 가격순",
-  original: "저장한 순서",
-} as const;
+type FlightSort = "desc" | "asc" | "original";
 
-type FlightSort = keyof typeof FLIGHT_SORT_OPTIONS;
+const FLIGHT_SORT_OPTIONS: { value: FlightSort; label: string }[] = [
+  { value: "desc", label: "비싼 가격순" },
+  { value: "asc", label: "낮은 가격순" },
+  { value: "original", label: "저장한 순서" },
+];
 
 export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
   const [tab, setTab] = useState<TabId>("flight");
@@ -180,17 +181,13 @@ function FlightWishlist({ sort, onSortChange, deleteItem, mutating }: RemovalPro
     <section className="wishlist-flights" aria-label="저장한 항공권">
       <div className="wishlist-flight-toolbar">
         <p role="status">{items.length}개</p>
-        <select
+        <SortMenu
           className="wishlist-flight-sort"
-          aria-label="항공권 정렬"
+          options={FLIGHT_SORT_OPTIONS}
           value={sort}
           disabled={items.length === 0}
-          onChange={(event) => onSortChange(event.target.value as FlightSort)}
-        >
-          {Object.entries(FLIGHT_SORT_OPTIONS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
+          onChange={onSortChange}
+        />
       </div>
       <ErrorAlert message={error} />
       {items.length === 0 ? (

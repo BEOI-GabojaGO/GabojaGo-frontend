@@ -238,19 +238,61 @@
 }
 
 .wishlist-flight-sort {
-  height: 38px;
-  min-width: 120px;
-  appearance: none;
-  padding: 0 32px 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: url("/flight/dropdown.svg") right 12px center / 14px no-repeat #fff;
-  font-size: 13px;
+  position: relative;
+  flex: none;
+  width: 140px;
+  height: 41px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.wishlist-flight-sort .sort-trigger,
+.wishlist-flight-sort .sort-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  color: #333;
+  font-size: 14px;
+  font-weight: 400;
   cursor: pointer;
 }
 
-.wishlist-flight-sort:hover { border-color: #d4d4d4; }
-.wishlist-flight-sort:disabled { opacity: .5; cursor: default; }
+.wishlist-flight-sort .sort-trigger {
+  justify-content: space-between;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: inherit;
+}
+
+.wishlist-flight-sort .sort-trigger:disabled { opacity: .5; cursor: default; }
+.wishlist-flight-sort .sort-trigger:hover:enabled { background: #eee; }
+.wishlist-flight-sort .sort-trigger img { width: 14px; height: 14px; transition: transform .2s ease; }
+.wishlist-flight-sort.is-open .sort-trigger img { transform: rotate(180deg); }
+
+.wishlist-flight-sort.is-open { z-index: 5; border-color: #333; }
+.wishlist-flight-sort .sort-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 160px;
+  padding: 10px 0;
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 18%);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity .2s ease, transform .2s ease, visibility .2s;
+}
+
+.wishlist-flight-sort.is-open .sort-menu { opacity: 1; visibility: visible; transform: none; }
+.wishlist-flight-sort .sort-option { min-height: 41px; padding: 0 16px; }
+.wishlist-flight-sort .sort-option:is(:hover, .is-active) { background: #eee; }
+.wishlist-flight-sort .sort-option:focus-visible { outline-offset: -2px; }
 .wishlist-flight-notice { color: #666; font-size: 13px; }
 
 .wishlist-flight-cards,
@@ -388,7 +430,7 @@
 .wishlist-flight-heart[aria-busy="true"] { opacity: .5; }
 
 .wishlist-flight-heart:focus-visible,
-.wishlist-flight-sort:focus-visible {
+.wishlist-flight-sort :is(.sort-trigger, .sort-option):focus-visible {
   outline: 2px solid var(--wishlist-pink);
   outline-offset: 2px;
 }
@@ -588,10 +630,11 @@
   .wishlist-airline-logo img { max-width: 100%; }
   .wishlist-flight-airport :is(time, strong) { font-size: 16px; }
   .wishlist-flight-price strong { font-size: 18px; }
-  .wishlist-flight-sort { border-color: #d4d4d4; }
 }
 
 @media (max-width: 599px) {
+  .wishlist-flight-sort { width: 120px; height: 36px; }
+  .wishlist-flight-sort .sort-trigger { font-size: 12px; }
   .wishlist-flight-toolbar { font-size: 16px; }
   .wishlist-flight-card { padding: 16px 14px; }
   .wishlist-flight-leg { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 4px 8px; }
@@ -631,6 +674,7 @@
 .wishlist-page .footer-inner > nav button { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
+  .wishlist-flight-sort :is(.sort-trigger img, .sort-menu) { transition: none; }
   .wishlist-tabs[data-indicator-ready]::before,
   .wishlist-toast,
   .wishlist-tab,
