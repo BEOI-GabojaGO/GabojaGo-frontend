@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { FlightRouteSummary } from "@/components/flight/flight-option-card";
 import { EmptyMessage, ErrorAlert, SecondaryButton } from "@/components/flight/flow-ui";
 import { TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
@@ -18,13 +18,49 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export function WishlistPanel() {
+export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
   const [tab, setTab] = useState<TabId>("flight");
+  const tabList = useRef<HTMLDivElement>(null);
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    const selected = tabButtons.current[TABS.findIndex(({ id }) => id === tab)];
+    if (!list || !selected) return;
+
+    function positionIndicator() {
+      if (!list || !selected) return;
+      list.style.setProperty("--wishlist-tab-x", `${selected.offsetLeft}px`);
+      list.style.setProperty("--wishlist-tab-width", `${selected.offsetWidth}px`);
+      list.dataset.indicatorReady = "true";
+    }
+
+    positionIndicator();
+    const observer = new ResizeObserver(positionIndicator);
+    for (const button of tabButtons.current) {
+      if (button) observer.observe(button);
+    }
+    return () => observer.disconnect();
+  }, [tab]);
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowRight": nextIndex = (index + 1) % TABS.length; break;
+      case "ArrowLeft": nextIndex = (index + TABS.length - 1) % TABS.length; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = TABS.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setTab(TABS[nextIndex].id);
+    tabButtons.current[nextIndex]?.focus();
+  }
 
   return (
-    <div className="space-y-6">
-      <div role="tablist" aria-label="위시리스트 종류" className="grid grid-cols-3 gap-2">
-        {TABS.map(({ id, label }) => (
+    <div>
+      <div ref={tabList} role="tablist" aria-label="위시리스트 종류" className="wishlist-tabs">
+        {TABS.map(({ id, label }, index) => (
           <button
             key={id}
             type="button"
@@ -32,23 +68,28 @@ export function WishlistPanel() {
             id={`tab-${id}`}
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            ref={(button) => { tabButtons.current[index] = button; }}
             onClick={() => setTab(id)}
-            className={`h-10 rounded-xl text-sm font-bold transition ${
-              tab === id ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-            }`}
+            onKeyDown={(event) => handleTabKey(event, index)}
+            className="wishlist-tab"
           >
-            {label}
+            <span className="wishlist-tab-content">
+              <span className={`wishlist-tab-icon wishlist-tab-icon-${id}`} aria-hidden="true" />
+              <span>{label}</span>
+            </span>
           </button>
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "flight" ? (
-          <FlightWishlist />
-        ) : (
-          <PlaceWishlist key={tab} kind={tab} />
-        )}
-      </div>
+      {TABS.map(({ id }) => (
+        <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`}
+          className="wishlist-tab-panel" hidden={id !== tab} tabIndex={0}>
+          {id === tab && (id === "flight"
+            ? <FlightWishlist key={sessionVersion} />
+            : <PlaceWishlist key={sessionVersion} kind={id} />)}
+        </div>
+      ))}
     </div>
   );
 }

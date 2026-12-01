@@ -15,7 +15,11 @@ import "@/app/account-menu.css";
  * 로그인 후 헤더 계정 메뉴(11/23 시안): "♡ 위시리스트" + "닉네임님 ▾" → 드롭다운("내 정보"·"로그아웃").
  * 시안 드롭다운은 로그아웃만 있지만, 내 계정 화면으로 가는 길을 남기려고 "내 정보"를 둔다(사용자 결정 2026-11-24).
  */
-function AccountMenu({ nickname, onLogout }: { nickname: string; onLogout: () => void }) {
+function AccountMenu({ nickname, onLogout, showWishlistLink }: {
+  nickname: string;
+  onLogout: () => void;
+  showWishlistLink: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -41,12 +45,12 @@ function AccountMenu({ nickname, onLogout }: { nickname: string; onLogout: () =>
 
   return (
     <nav className="account-nav" aria-label="내 계정">
-      <Link className="wishlist-link" href="/wishlist">
+      {showWishlistLink && <Link className="wishlist-link" href="/wishlist">
         <span className="wishlist-link-content">
           <img className="wishlist-icon" src="/main/heart-stroke.svg" width={20} height={20} alt="" />
           <span>위시리스트</span>
         </span>
-      </Link>
+      </Link>}
       <div ref={wrap} className="account-menu-wrap">
         <button
           ref={toggle}
@@ -160,7 +164,17 @@ function useAuthTransition() {
  * 헤더 로그인 버튼 + 로그인·회원가입 다이얼로그(AuthForms). 로그인 상태면 계정 메뉴(AccountMenu)를 보여 준다.
  * 메인·항공권 목록·예약하기·둘러보기 헤더가 모두 쓴다(11/23 시안: 모든 화면에서 로그인 창). 버튼 모양만 화면별로 받는다.
  */
-export function LoginDialog({ triggerClassName = "login", triggerIcon }: { triggerClassName?: string; triggerIcon?: ReactNode }) {
+export function LoginDialog({
+  triggerClassName = "login",
+  triggerIcon,
+  showWishlistLink = true,
+  onSessionChange,
+}: {
+  triggerClassName?: string;
+  triggerIcon?: ReactNode;
+  showWishlistLink?: boolean;
+  onSessionChange?: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   // 배경을 누른 채 시작했을 때만 배경 클릭으로 닫는다(입력칸 글자를 끌다가 바깥에서 떼도 닫히지 않게, 11/23 시안).
@@ -195,11 +209,13 @@ export function LoginDialog({ triggerClassName = "login", triggerIcon }: { trigg
       {nickname ? (
         <AccountMenu
           nickname={nickname}
+          showWishlistLink={showWishlistLink}
           onLogout={() =>
             void transition
               .run(async () => {
                 await logout();
                 setNickname(null);
+                onSessionChange?.();
               }, "로그아웃되었습니다.")
               .then(() => trigger.current?.focus())
           }
@@ -243,6 +259,7 @@ export function LoginDialog({ triggerClassName = "login", triggerIcon }: { trigg
                   await close();
                   const result = await me();
                   if (result.ok) setNickname(result.data.nickname);
+                  onSessionChange?.();
                 },
                 view === "signup" ? "회원가입이 완료되었습니다." : "로그인되었습니다.",
               )

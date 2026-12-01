@@ -1,10 +1,16 @@
-import { FlightShell } from "@/components/flight/flight-shell";
-import { WishlistPanel } from "@/components/wishlist/wishlist-panel";
+import { Noto_Sans_KR } from "next/font/google";
+import { SiteFooter } from "@/components/main/footer-nav";
+import { WishlistLayout } from "@/components/wishlist/wishlist-layout";
+import "./wishlist.css";
+
+export const metadata = { title: "위시리스트 | 가보자GO" };
+const notoSansKr = Noto_Sans_KR({ subsets: ["latin"], preload: false, variable: "--font-noto-kr" });
 
 export default function WishlistPage() {
   return (
-    <FlightShell title="위시리스트" description="담아 둔 항공권과 여행 정보를 모아 봅니다.">
-      <WishlistPanel />
-    </FlightShell>
+    <div className={`wishlist-page ${notoSansKr.variable}`}>
+      <WishlistLayout />
+      <SiteFooter />
+    </div>
   );
 }
