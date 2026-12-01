@@ -167,6 +167,18 @@
 .wishlist-tab-icon-food { --wishlist-tab-icon: url("/wishlist/food.svg"); }
 .wishlist-tab-panel { margin-top: 24px; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .wishlist-card-enter {
+    transform-origin: center top;
+    animation: wishlist-card-fade-in 420ms cubic-bezier(.16, 1, .3, 1) backwards;
+  }
+}
+
+@keyframes wishlist-card-fade-in {
+  from { opacity: 0; transform: translateY(7px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .wishlist-flights {
   display: grid;
   gap: 12px;
@@ -335,6 +347,169 @@
 .wishlist-flight-sort:focus-visible {
   outline: 2px solid var(--wishlist-pink);
   outline-offset: 2px;
+}
+
+.wishlist-place-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 2px 0 12px;
+  list-style: none;
+}
+
+.wishlist-place-item {
+  min-width: 0;
+  flex: 0 0 min(342px, 100%);
+}
+
+.wishlist-place-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.wishlist-place-media {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  flex-shrink: 0;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f3f4f6;
+}
+
+.wishlist-place-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wishlist-place-photo-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #666;
+  font-size: 12px;
+}
+
+.wishlist-place-heart {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 10%);
+  cursor: pointer;
+}
+
+.wishlist-place-heart:disabled { cursor: default; }
+.wishlist-place-heart[aria-busy="true"] { opacity: .5; }
+
+.wishlist-place-body {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-inline: auto;
+  padding: 12px 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+.wishlist-place-body h2 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.wishlist-place-location,
+.wishlist-place-description {
+  color: #666;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.wishlist-place-tags {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.wishlist-place-tags li {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #555;
+  font-size: 12px;
+}
+
+.wishlist-place-link {
+  margin-top: auto;
+  color: #333;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wishlist-place-link:hover { color: #c8104f; }
+
+.wishlist-page :is(.wishlist-place-heart, .wishlist-place-link):focus-visible {
+  outline: 2px solid var(--wishlist-pink);
+  outline-offset: -2px;
+}
+
+@media (max-width: 699px) {
+  .wishlist-place-list { gap: 16px; }
+  .wishlist-place-item { flex-basis: min(200px, 100%); }
+  .wishlist-place-media { height: 140px; border-radius: 20px; }
+  .wishlist-place-heart { top: 10px; right: 10px; }
+  .wishlist-place-body { padding-inline: 6px; }
+  .wishlist-place-body h2 { font-size: 16px; }
+}
+
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .wishlist-place-card {
+    --wishlist-place-hover-transition: 240ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .wishlist-place-media {
+    transition: width var(--wishlist-place-hover-transition), height var(--wishlist-place-hover-transition),
+      margin-top var(--wishlist-place-hover-transition);
+  }
+
+  .wishlist-place-body { transition: width var(--wishlist-place-hover-transition); }
+
+  .wishlist-place-photo {
+    transition: inset var(--wishlist-place-hover-transition), width var(--wishlist-place-hover-transition),
+      height var(--wishlist-place-hover-transition);
+  }
+
+  .wishlist-place-card:hover > :is(.wishlist-place-media, .wishlist-place-body) { width: 97%; }
+
+  .wishlist-place-card:hover > .wishlist-place-media {
+    height: 213.4px;
+    margin-top: 3.3px;
+  }
+
+  .wishlist-place-card:hover .wishlist-place-photo {
+    inset: -6%;
+    width: 112%;
+    height: 112%;
+  }
 }
 
 @media (max-width: 899px) {

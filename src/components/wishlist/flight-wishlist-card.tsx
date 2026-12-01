@@ -65,11 +65,13 @@ function WishlistFlightLeg({ option, label }: { option: FlightWishlistItem["outb
 
 export function FlightWishlistCard({
   item,
+  index,
   deleting,
   disabled,
   onDelete,
 }: {
   item: FlightWishlistItem;
+  index: number;
   deleting: boolean;
   disabled: boolean;
   onDelete: () => void;
@@ -82,7 +84,9 @@ export function FlightWishlistCard({
     : `${item.savedPrice.toLocaleString("ko-KR")} ${item.currency}`;
 
   return (
-    <article className="wishlist-flight-card" aria-label={roundTrip ? "왕복 항공권" : "편도 항공권"}>
+    <article className="wishlist-flight-card wishlist-card-enter"
+      style={{ animationDelay: `${index * 35}ms` }}
+      aria-label={roundTrip ? "왕복 항공권" : "편도 항공권"}>
       <div className="wishlist-flight-legs">
         <WishlistFlightLeg option={item.outbound} label={roundTrip ? "가는편" : undefined} />
         {item.inbound && <WishlistFlightLeg option={item.inbound} label="오는편" />}

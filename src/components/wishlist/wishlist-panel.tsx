@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { EmptyMessage, ErrorAlert, SecondaryButton } from "@/components/flight/flow-ui";
+import { EmptyMessage, ErrorAlert } from "@/components/flight/flow-ui";
 import { FlightWishlistCard } from "@/components/wishlist/flight-wishlist-card";
+import { PlaceWishlistCard } from "@/components/wishlist/place-wishlist-card";
 import { loginHref } from "@/lib/auth-client";
-import { placeOf, WISHLIST_URL, type PlaceKind, type PlaceWishlistItem } from "@/lib/explore";
+import { WISHLIST_URL, type PlaceKind, type PlaceWishlistItem } from "@/lib/explore";
 import { requestJson } from "@/lib/flight-client";
 import type { FlightWishlistItem } from "@/lib/flight-types";
 
@@ -195,10 +196,11 @@ function FlightWishlist({ sort, onSortChange }: { sort: FlightSort; onSortChange
       )}
       {items.length > 0 && (
         <div className="wishlist-flight-cards">
-          {sortedItems.map((item) => (
+          {sortedItems.map((item, index) => (
             <FlightWishlistCard
               key={item.wishlistId}
               item={item}
+              index={index}
               deleting={deletingId === item.wishlistId}
               disabled={deletingId !== null}
               onDelete={() => void remove(item.wishlistId)}
@@ -223,6 +225,7 @@ function LoginNotice() {
 }
 
 const EMPTY_LABEL: Record<PlaceKind, string> = { attraction: "관광명소가", food: "음식이" };
+const PLACE_LIST_LABEL: Record<PlaceKind, string> = { attraction: "저장한 관광명소", food: "저장한 음식" };
 
 /** 관광명소·음식 위시리스트. 항공권 목록과 같은 규칙으로 불러오고 지운다(404는 이미 삭제된 항목). */
 function PlaceWishlist({ kind }: { kind: PlaceKind }) {
@@ -248,6 +251,7 @@ function PlaceWishlist({ kind }: { kind: PlaceKind }) {
   }, [kind]);
 
   async function remove(wishlistId: number) {
+    if (deletingId !== null) return;
     setDeletingId(wishlistId);
     setError("");
 
@@ -279,70 +283,29 @@ function PlaceWishlist({ kind }: { kind: PlaceKind }) {
   return (
     <section className="space-y-3">
       <ErrorAlert message={error} />
-      {items.length === 0 && (
+      {items.length === 0 ? (
         <EmptyMessage>
           아직 담은 {EMPTY_LABEL[kind]} 없습니다.{" "}
           <Link href="/explore" className="font-bold text-blue-700 underline">
             둘러보기
           </Link>
         </EmptyMessage>
-      )}
-      {items.map((item) => (
-        <PlaceWishlistCard
-          key={item.wishlistId}
-          item={item}
-          deleting={deletingId === item.wishlistId}
-          onDelete={() => void remove(item.wishlistId)}
-        />
-      ))}
-    </section>
-  );
-}
-
-function PlaceWishlistCard({
-  item,
-  deleting,
-  onDelete,
-}: {
-  item: PlaceWishlistItem;
-  deleting: boolean;
-  onDelete: () => void;
-}) {
-  const place = placeOf(item);
-  const image = place.imageUrl;
-  // 싱가포르·홍콩처럼 나라와 도시 이름이 같으면 한 번만 보여 준다.
-  const where = [...new Set([item.countryNameKo, item.cityNameKo].filter(Boolean))].join(" · ");
-
-  return (
-    <article className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="size-24 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- CloudFront·디자인 사진을 그대로 쓴다.
-          <img src={image} alt={place.name} loading="lazy" className="size-full object-cover" />
-        ) : (
-          <span className="grid size-full place-items-center text-xs text-slate-400">사진 준비 중</span>
-        )}
-      </div>
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="text-xs text-slate-500">{where}</p>
-        <h3 className="font-bold text-slate-900">{place.name}</h3>
-        <p className="truncate text-sm text-slate-600">{place.description}</p>
-        <p className="flex flex-wrap gap-1">
-          {place.hashtags.map((tag) => (
-            <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
-              #{tag}
-            </span>
+      ) : (
+        <ul className="wishlist-place-list" role="list" aria-label={PLACE_LIST_LABEL[kind]}>
+          {items.map((item, index) => (
+            <li key={item.wishlistId} className="wishlist-place-item wishlist-card-enter"
+              style={{ animationDelay: `${index * 35}ms` }}>
+              <PlaceWishlistCard
+                item={item}
+                loadPhotoEarly={index < 4}
+                deleting={deletingId === item.wishlistId}
+                disabled={deletingId !== null}
+                onDelete={() => void remove(item.wishlistId)}
+              />
+            </li>
           ))}
-        </p>
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <Link href={`/explore/${item.countryCode}`} className="text-sm font-semibold text-blue-700 hover:underline">
-            나라 페이지 보기
-          </Link>
-          <SecondaryButton onClick={onDelete} disabled={deleting}>
-            {deleting ? "삭제 중..." : "♥ 삭제"}
-          </SecondaryButton>
-        </div>
-      </div>
-    </article>
+        </ul>
+      )}
+    </section>
   );
 }
