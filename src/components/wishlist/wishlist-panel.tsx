@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { FlightRouteSummary } from "@/components/flight/flight-option-card";
 import { EmptyMessage, ErrorAlert, SecondaryButton } from "@/components/flight/flow-ui";
-import { TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
+import { FlightWishlistCard } from "@/components/wishlist/flight-wishlist-card";
 import { loginHref } from "@/lib/auth-client";
 import { placeOf, WISHLIST_URL, type PlaceKind, type PlaceWishlistItem } from "@/lib/explore";
-import { formatPrice, requestJson } from "@/lib/flight-client";
+import { requestJson } from "@/lib/flight-client";
 import type { FlightWishlistItem } from "@/lib/flight-types";
 
 const TABS = [
@@ -18,8 +17,17 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const FLIGHT_SORT_OPTIONS = {
+  desc: "비싼 가격순",
+  asc: "낮은 가격순",
+  original: "저장한 순서",
+} as const;
+
+type FlightSort = keyof typeof FLIGHT_SORT_OPTIONS;
+
 export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
   const [tab, setTab] = useState<TabId>("flight");
+  const [flightSort, setFlightSort] = useState<FlightSort>("desc");
   const tabList = useRef<HTMLDivElement>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -86,7 +94,7 @@ export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
         <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`}
           className="wishlist-tab-panel" hidden={id !== tab} tabIndex={0}>
           {id === tab && (id === "flight"
-            ? <FlightWishlist key={sessionVersion} />
+            ? <FlightWishlist key={sessionVersion} sort={flightSort} onSortChange={setFlightSort} />
             : <PlaceWishlist key={sessionVersion} kind={id} />)}
         </div>
       ))}
@@ -94,7 +102,7 @@ export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
   );
 }
 
-function FlightWishlist() {
+function FlightWishlist({ sort, onSortChange }: { sort: FlightSort; onSortChange: (sort: FlightSort) => void }) {
   const [items, setItems] = useState<FlightWishlistItem[] | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState("");
@@ -119,6 +127,7 @@ function FlightWishlist() {
   }, []);
 
   async function remove(wishlistId: number) {
+    if (deletingId !== null) return;
     setDeletingId(wishlistId);
     setError("");
 
@@ -151,8 +160,26 @@ function FlightWishlist() {
     );
   }
 
+  const sortedItems = sort === "original" ? items : [...items].sort((first, second) =>
+    sort === "asc" ? first.savedPrice - second.savedPrice : second.savedPrice - first.savedPrice,
+  );
+
   return (
-    <section className="space-y-3">
+    <section className="wishlist-flights" aria-label="저장한 항공권">
+      <div className="wishlist-flight-toolbar">
+        <p role="status">{items.length}개</p>
+        <select
+          className="wishlist-flight-sort"
+          aria-label="항공권 정렬"
+          value={sort}
+          disabled={items.length === 0}
+          onChange={(event) => onSortChange(event.target.value as FlightSort)}
+        >
+          {Object.entries(FLIGHT_SORT_OPTIONS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </div>
       <ErrorAlert message={error} />
       {items.length === 0 ? (
         <EmptyMessage>
@@ -162,55 +189,24 @@ function FlightWishlist() {
           </Link>
         </EmptyMessage>
       ) : (
-        <p className="text-sm text-slate-500">
+        <p className="wishlist-flight-notice">
           담을 당시의 정보와 가격입니다. 현재 가격과 다를 수 있어요.
         </p>
       )}
-      {items.map((item) => (
-        <FlightWishlistCard
-          key={item.wishlistId}
-          item={item}
-          deleting={deletingId === item.wishlistId}
-          onDelete={() => void remove(item.wishlistId)}
-        />
-      ))}
-    </section>
-  );
-}
-
-function FlightWishlistCard({
-  item,
-  deleting,
-  onDelete,
-}: {
-  item: FlightWishlistItem;
-  deleting: boolean;
-  onDelete: () => void;
-}) {
-  const roundTrip = item.inbound !== null;
-  const travelers = item.adults + item.children + item.infantsInSeat + item.infantsOnLap;
-  const travelClass =
-    TRAVEL_CLASS_OPTIONS.find((option) => option.value === item.travelClass)?.label ?? "";
-
-  return (
-    <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-      <div className="space-y-3">
-        <FlightRouteSummary option={item.outbound} label={roundTrip ? "가는편" : "편도"} />
-        {item.inbound && <FlightRouteSummary option={item.inbound} label="오는편" />}
-      </div>
-
-      <div className="flex items-end justify-between gap-4 border-t border-slate-100 pt-4">
-        <div>
-          <p className="text-xs text-slate-500">
-            담을 당시 {roundTrip ? "왕복 총액" : "편도 요금"} · {travelers}명 · {travelClass}
-          </p>
-          <p className="text-lg font-bold text-slate-900">{formatPrice(item.savedPrice)}</p>
+      {items.length > 0 && (
+        <div className="wishlist-flight-cards">
+          {sortedItems.map((item) => (
+            <FlightWishlistCard
+              key={item.wishlistId}
+              item={item}
+              deleting={deletingId === item.wishlistId}
+              disabled={deletingId !== null}
+              onDelete={() => void remove(item.wishlistId)}
+            />
+          ))}
         </div>
-        <SecondaryButton onClick={onDelete} disabled={deleting}>
-          {deleting ? "삭제 중..." : "♥ 삭제"}
-        </SecondaryButton>
-      </div>
-    </article>
+      )}
+    </section>
   );
 }
 

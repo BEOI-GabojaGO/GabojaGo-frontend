@@ -167,6 +167,222 @@
 .wishlist-tab-icon-food { --wishlist-tab-icon: url("/wishlist/food.svg"); }
 .wishlist-tab-panel { margin-top: 24px; }
 
+.wishlist-flights {
+  display: grid;
+  gap: 12px;
+}
+
+.wishlist-flight-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.wishlist-flight-sort {
+  height: 38px;
+  min-width: 120px;
+  appearance: none;
+  padding: 0 32px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: url("/flight/dropdown.svg") right 12px center / 14px no-repeat #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wishlist-flight-sort:hover { border-color: #d4d4d4; }
+.wishlist-flight-sort:disabled { opacity: .5; cursor: default; }
+.wishlist-flight-notice { color: #666; font-size: 13px; }
+
+.wishlist-flight-cards,
+.wishlist-flight-legs {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wishlist-flight-card {
+  display: grid;
+  min-height: 106px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 56px);
+  padding: 20px clamp(20px, 2vw, 36px);
+  border: 1px solid #ebebeb;
+  border-radius: 34px;
+  background: #fff;
+}
+
+.wishlist-flight-leg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.wishlist-flight-leg + .wishlist-flight-leg {
+  padding-top: 10px;
+  border-top: 1px solid #ebebeb;
+}
+
+.wishlist-flight-leg-label {
+  grid-column: 1 / -1;
+  color: #666;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wishlist-flight-airline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.wishlist-airline-logo {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f5f5f5;
+}
+
+.wishlist-airline-logo img { object-fit: contain; }
+
+.wishlist-flight-route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 380px;
+  justify-self: center;
+}
+
+.wishlist-flight-airport {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+
+.wishlist-flight-airport :is(time, strong),
+.wishlist-flight-price strong {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.wishlist-flight-airport > span:not(.sr-only),
+.wishlist-flight-leg small,
+.wishlist-flight-price small {
+  display: block;
+  color: #666;
+  font-size: 12px;
+}
+
+.wishlist-flight-route-middle { text-align: center; }
+
+.wishlist-flight-route-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 3px;
+}
+
+.wishlist-flight-route-line::before,
+.wishlist-flight-route-line::after {
+  height: 1px;
+  flex: 1;
+  background: #d0d0d0;
+  content: "";
+}
+
+.wishlist-flight-route-line img { flex: none; }
+
+.wishlist-flight-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.wishlist-flight-price { text-align: right; }
+.wishlist-flight-price strong { white-space: nowrap; }
+
+.wishlist-flight-heart {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.wishlist-flight-heart:hover:enabled { background: #fff1f4; }
+.wishlist-flight-heart:disabled { cursor: default; }
+.wishlist-flight-heart[aria-busy="true"] { opacity: .5; }
+
+.wishlist-flight-heart:focus-visible,
+.wishlist-flight-sort:focus-visible {
+  outline: 2px solid var(--wishlist-pink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 899px) {
+  .wishlist-flight-card {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    border-radius: 22px;
+  }
+
+  .wishlist-flight-leg {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .wishlist-flight-route {
+    width: auto;
+    grid-column: 1;
+    grid-row: 1;
+    grid-template-columns: auto 12px auto;
+    justify-self: start;
+    gap: 8px;
+  }
+
+  .wishlist-flight-airport { justify-items: start; }
+  .wishlist-flight-route-middle { display: contents; }
+  .wishlist-flight-route-line { grid-column: 2; grid-row: 1; margin: 0; gap: 0; }
+  .wishlist-flight-route-line img { display: none; }
+  .wishlist-flight-route-middle small { grid-column: 1 / -1; grid-row: 2; }
+  .wishlist-flight-leg-label ~ .wishlist-flight-route { grid-row: 2; }
+  .wishlist-flight-airline { justify-self: end; gap: 8px; font-size: 13px; }
+  .wishlist-airline-logo { width: 24px; height: 24px; border-radius: 6px; }
+  .wishlist-airline-logo img { max-width: 100%; }
+  .wishlist-flight-airport :is(time, strong) { font-size: 16px; }
+  .wishlist-flight-price strong { font-size: 18px; }
+  .wishlist-flight-sort { border-color: #d4d4d4; }
+}
+
+@media (max-width: 599px) {
+  .wishlist-flight-toolbar { font-size: 16px; }
+  .wishlist-flight-card { padding: 16px 14px; }
+  .wishlist-flight-leg { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 4px 8px; }
+  .wishlist-flight-airline { gap: 5px; font-size: 12px; }
+  .wishlist-flight-route { gap: 5px; }
+  .wishlist-flight-airport :is(time, strong) { font-size: 14px; }
+  .wishlist-flight-price small { font-size: 11px; }
+  .wishlist-flight-action { gap: 4px; }
+}
+
 .wishlist-page > footer {
   padding-block: 60px;
   background: #f6f6f6;
