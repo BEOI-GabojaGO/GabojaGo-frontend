@@ -22,7 +22,7 @@ import type {
 import { formatMinutes, formatPrice, postJson, requestJson } from "@/lib/flight-client";
 import { toSearchQuery } from "@/lib/flight-search-params";
 import type { FlightOption, OneWaySearchResponse, RoundTripSearchResponse, TravelClass } from "@/lib/flight-types";
-import { resolveLocation } from "@/lib/locations";
+import { resolveLocationRemote } from "@/lib/locations";
 
 const MAX_MESSAGE = 1000;
 /** 다이얼로그에는 3장만 보여 준다. "더 많은 항공권 찾기"는 같은 조건으로 조건 검색 화면으로 넘긴다(결정 3.2 (b)). */
@@ -336,14 +336,16 @@ export function useAiSearch() {
 
   /**
    * 채팅 조건 → 항공권 검색 요청. 장소는 서버가 확정한(RESOLVED) 후보를 쓰고(도시면 소속 공항 전체),
-   * 해석 결과가 없을 때만(이 필드가 없던 배포본·409 갱신) 지명을 백엔드와 같은 규칙으로 하나로 확정될 때 쓴다.
+   * 해석 결과가 없을 때만(이 필드가 없던 배포본·409 갱신) 지명을 백엔드 검색 후보(실패하면 복사본)로 하나로 확정될 때 쓴다.
    * FLEXIBLE은 날짜가 기간이라 그 카드(없으면 첫 카드, 가장 싼 옵션)의 날짜를 쓴다. 안 되면 안내하고 null.
    */
-  function flightRequest(item?: ResultItem) {
+  async function flightRequest(item?: ResultItem) {
     if (!search || !results) return null;
     const c = search.conditions;
-    const origin = resolvedPlace(search.resolutions, "origin") ?? resolveLocation(c.origin ?? "");
-    const destination = resolvedPlace(search.resolutions, "destination") ?? resolveLocation(c.destination ?? "");
+    const [origin, destination] = await Promise.all([
+      resolvedPlace(search.resolutions, "origin") ?? resolveLocationRemote(c.origin ?? ""),
+      resolvedPlace(search.resolutions, "destination") ?? resolveLocationRemote(c.destination ?? ""),
+    ]);
     if (!origin || !destination) {
       setError("출발지/도착지를 항공권 목록에서 찾지 못했어요. 조건 검색에서 직접 골라 주세요.");
       return null;
@@ -360,7 +362,7 @@ export function useAiSearch() {
 
   /** 더 많은 항공권: 같은 조건으로 조건 검색(왕복·편도 항공권 목록)으로 넘긴다. 목록 화면이 다시 검색한다(SerpApi 재호출, 팀 결정). */
   async function openFlightList() {
-    const target = flightRequest();
+    const target = await flightRequest();
     if (!target) return;
     const { oneWay, request, returnDate, locations } = target;
     const query = toSearchQuery(oneWay ? request : { ...request, returnDate: returnDate! }, locations);
@@ -370,7 +372,7 @@ export function useAiSearch() {
 
   /** 카드 선택: 왕복·편도 모두 시안의 최종 선택 요약(/flights/round-trip/selected)으로 넘긴다. */
   async function selectTrip(item: ResultItem) {
-    const target = flightRequest(item);
+    const target = await flightRequest(item);
     if (!target) return;
     const saved = saveSelectedTrip({
       searchId: item.searchId,
