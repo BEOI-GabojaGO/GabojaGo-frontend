@@ -1,9 +1,10 @@
 import { requestJson } from "@/lib/flight-client";
 import type { LocationOption } from "@/lib/flight-types";
 
-// ponytail: 백엔드 V4·V17 시드(GabojaGoBack/.../db/migration/V4__seed_asia_locations.sql, V17__seed_popular_direct_destinations.sql)의 복사본이다.
-// 1단계(프론트 데이터 + 프론트 검색) 비교용. 2단계에서 GET /api/v1/locations로 교체하고 이 파일을 지운다(다음 작업, 2026-11-29 결정).
-// 그 전까지 백엔드가 도시·공항을 추가·수정하면 여기도 함께 바꿔야 검색·자동완성에 나온다(V17은 2026-11-29 반영).
+// ponytail: 백엔드 V4·V17 시드(GabojaGoBack/.../db/migration/V4__seed_asia_locations.sql, V17__seed_popular_direct_destinations.sql)의 복사본.
+// 원본은 백엔드 DB이고 검색·주소 복원·AI 대체 해석은 백엔드(GET /api/v1/locations)를 먼저 쓴다.
+// 이 파일은 (1) 백엔드 실패·지연 때 대체, (2) 지역 칩·기본 출발지(인천)·추천 카드처럼 즉시 필요한 값에 쓴다(2026-11-30 결정).
+// 백엔드가 도시를 추가해도 화면은 바로 반영되지만, 장애 때도 나오게 하려면 여기에도 추가한다.
 
 type Airport = [code: string, nameKo: string, nameEn: string];
 type City = [
@@ -130,6 +131,7 @@ const MAX_RESULTS = 10;
 /**
  * 백엔드 `LocationService.search`와 같은 규칙: 한글명·영문명·국가명 부분 일치, IATA 코드 완전 일치,
  * 공항이 2개 이상인 도시를 먼저 그다음 공항을, 노출 순서(sortOrder)대로 최대 10건.
+ * 선택기가 백엔드 응답 전에 바로 보여 주고, 백엔드가 실패하면 그대로 남는다.
  */
 export function searchLocations(keyword: string): LocationOption[] {
   const query = keyword.trim().toLowerCase();
@@ -139,7 +141,7 @@ export function searchLocations(keyword: string): LocationOption[] {
 /**
  * 백엔드 `LocationService.resolve`와 같은 규칙으로 지명 하나를 확정한다(채팅 조건의 "인천"·"오사카" 등).
  * 공항 코드 → 도시 이름 → 공항 이름 → 도시 코드 순으로 정확히 일치하는 것이 하나뿐이면 그것, 아니면 후보가 하나일 때만.
- * 후보가 여럿이거나 없으면 null(추측하지 않는다).
+ * 후보가 여럿이거나 없으면 null(추측하지 않는다). 백엔드 실패 때 resolveLocationRemote가 대신 쓴다.
  */
 export function resolveLocation(expression: string): LocationOption | null {
   const query = expression.trim().toLowerCase();
@@ -188,13 +190,6 @@ function candidates(query: string, includeSingleAirportCities: boolean): Locatio
   });
 
   return [...cities, ...airports].slice(0, MAX_RESULTS);
-}
-
-/** 검색어가 없을 때 보여 줄 주요 도시(노출 순서 상위). 공항이 하나뿐인 도시는 공항으로 보여 준다. */
-export function popularLocations(): LocationOption[] {
-  return CITIES.slice(0, MAX_RESULTS).map((city) =>
-    city[5].length > 1 ? toCityOption(city) : toAirportOption(city, city[5][0]),
-  );
 }
 
 /**
