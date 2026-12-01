@@ -5,9 +5,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { EmptyMessage, ErrorAlert } from "@/components/flight/flow-ui";
 import { FlightWishlistCard } from "@/components/wishlist/flight-wishlist-card";
 import { PlaceWishlistCard } from "@/components/wishlist/place-wishlist-card";
+import { useWishlistRemovalToast, type RemovedWishlistItem } from "@/components/wishlist/wishlist-removal-toast";
 import { loginHref } from "@/lib/auth-client";
 import { WISHLIST_URL, type PlaceKind, type PlaceWishlistItem } from "@/lib/explore";
-import { requestJson } from "@/lib/flight-client";
+import { requestJson, type RequestResult } from "@/lib/flight-client";
 import type { FlightWishlistItem } from "@/lib/flight-types";
 
 const TABS = [
@@ -29,6 +30,8 @@ type FlightSort = keyof typeof FLIGHT_SORT_OPTIONS;
 export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
   const [tab, setTab] = useState<TabId>("flight");
   const [flightSort, setFlightSort] = useState<FlightSort>("desc");
+  const { deleteItem, toast, revision, mutating } = useWishlistRemovalToast(sessionVersion, tab);
+  const listKey = `${sessionVersion}-${revision}`;
   const tabList = useRef<HTMLDivElement>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -95,15 +98,24 @@ export function WishlistPanel({ sessionVersion }: { sessionVersion: number }) {
         <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`}
           className="wishlist-tab-panel" hidden={id !== tab} tabIndex={0}>
           {id === tab && (id === "flight"
-            ? <FlightWishlist key={sessionVersion} sort={flightSort} onSortChange={setFlightSort} />
-            : <PlaceWishlist key={sessionVersion} kind={id} />)}
+            ? <FlightWishlist key={listKey} sort={flightSort} onSortChange={setFlightSort} deleteItem={deleteItem} mutating={mutating} />
+            : <PlaceWishlist key={listKey} kind={id} deleteItem={deleteItem} mutating={mutating} />)}
         </div>
       ))}
+      {toast}
     </div>
   );
 }
 
-function FlightWishlist({ sort, onSortChange }: { sort: FlightSort; onSortChange: (sort: FlightSort) => void }) {
+type RemovalProps = {
+  deleteItem: (removed: RemovedWishlistItem) => Promise<RequestResult<void> | undefined>;
+  mutating: boolean;
+};
+
+function FlightWishlist({ sort, onSortChange, deleteItem, mutating }: RemovalProps & {
+  sort: FlightSort;
+  onSortChange: (sort: FlightSort) => void;
+}) {
   const [items, setItems] = useState<FlightWishlistItem[] | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState("");
@@ -127,17 +139,16 @@ function FlightWishlist({ sort, onSortChange }: { sort: FlightSort; onSortChange
     return () => controller.abort();
   }, []);
 
-  async function remove(wishlistId: number) {
-    if (deletingId !== null) return;
+  async function remove(item: FlightWishlistItem) {
+    if (mutating) return;
+    const { wishlistId } = item;
     setDeletingId(wishlistId);
     setError("");
 
-    const result = await requestJson<void>(
-      `/api/v1/users/me/flight-wishlists/${wishlistId}`,
-      { method: "DELETE" },
-    );
+    const result = await deleteItem({ kind: "flight", item });
 
     setDeletingId(null);
+    if (!result) return;
 
     // 404는 이미 지워진 항목이라 성공과 같이 목록에서 뺀다.
     if (result.ok || result.status === 404) {
@@ -202,8 +213,8 @@ function FlightWishlist({ sort, onSortChange }: { sort: FlightSort; onSortChange
               item={item}
               index={index}
               deleting={deletingId === item.wishlistId}
-              disabled={deletingId !== null}
-              onDelete={() => void remove(item.wishlistId)}
+              disabled={mutating}
+              onDelete={() => void remove(item)}
             />
           ))}
         </div>
@@ -228,7 +239,7 @@ const EMPTY_LABEL: Record<PlaceKind, string> = { attraction: "관광명소가", 
 const PLACE_LIST_LABEL: Record<PlaceKind, string> = { attraction: "저장한 관광명소", food: "저장한 음식" };
 
 /** 관광명소·음식 위시리스트. 항공권 목록과 같은 규칙으로 불러오고 지운다(404는 이미 삭제된 항목). */
-function PlaceWishlist({ kind }: { kind: PlaceKind }) {
+function PlaceWishlist({ kind, deleteItem, mutating }: RemovalProps & { kind: PlaceKind }) {
   const [items, setItems] = useState<PlaceWishlistItem[] | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState("");
@@ -250,14 +261,16 @@ function PlaceWishlist({ kind }: { kind: PlaceKind }) {
     return () => controller.abort();
   }, [kind]);
 
-  async function remove(wishlistId: number) {
-    if (deletingId !== null) return;
+  async function remove(item: PlaceWishlistItem) {
+    if (mutating) return;
+    const { wishlistId } = item;
     setDeletingId(wishlistId);
     setError("");
 
-    const result = await requestJson<void>(`${WISHLIST_URL[kind]}/${wishlistId}`, { method: "DELETE" });
+    const result = await deleteItem({ kind, item });
 
     setDeletingId(null);
+    if (!result) return;
 
     if (result.ok || result.status === 404) {
       setItems((current) => current?.filter((item) => item.wishlistId !== wishlistId) ?? null);
@@ -299,8 +312,8 @@ function PlaceWishlist({ kind }: { kind: PlaceKind }) {
                 item={item}
                 loadPhotoEarly={index < 4}
                 deleting={deletingId === item.wishlistId}
-                disabled={deletingId !== null}
-                onDelete={() => void remove(item.wishlistId)}
+                disabled={mutating}
+                onDelete={() => void remove(item)}
               />
             </li>
           ))}

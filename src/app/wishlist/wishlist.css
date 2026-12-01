@@ -179,6 +179,50 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+.wishlist-toast {
+  position: fixed;
+  z-index: 10;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 20px;
+  transform: translate(-50%, 12px);
+  border-radius: 12px;
+  background: rgb(28 31 38 / 94%);
+  color: #fff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.wishlist-toast.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wishlist-toast-message { min-width: 0; line-height: 20px; }
+
+.wishlist-toast-undo {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #ff91b8;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wishlist-toast-undo:disabled { cursor: default; }
+
 .wishlist-flights {
   display: grid;
   gap: 12px;
@@ -588,6 +632,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wishlist-tabs[data-indicator-ready]::before,
+  .wishlist-toast,
   .wishlist-tab,
   .wishlist-tab-content,
   .wishlist-tab-icon { transition: none; }
