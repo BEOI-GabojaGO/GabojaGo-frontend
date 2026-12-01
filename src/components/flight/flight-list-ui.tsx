@@ -5,7 +5,8 @@ import { FLAGS } from "@/lib/flags";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SearchEditDrawer } from "@/components/flight/search-edit-drawer";
-import { cityName, TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
+import { cityName, placeName, TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
+import { airportShortName } from "@/lib/locations";
 import { prefersReducedMotion } from "@/components/main/main-ui";
 import { loginHref } from "@/lib/auth-client";
 import { formatMinutes, postJson, requestJson } from "@/lib/flight-client";
@@ -655,7 +656,7 @@ const shortDate = (value: string) => {
 };
 const dayLabel = (value: string) => `${shortDate(value)} ${WEEKDAYS[parseDate(value).getDay()]}`;
 const nightsBetween = (from: string, to: string) => Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86_400_000);
-const placeLabel = (option: LocationOption) => `${cityName(option)}(${option.code})`;
+const placeLabel = (option: LocationOption) => `${placeName(option)}(${option.code})`;
 
 export function querySummary(request: QueryRequest) {
   const dates = request.returnDate
@@ -845,7 +846,9 @@ function Place({ option }: { option: LocationOption }) {
           <img src={`/main/${flag}`} alt={option.countryNameKo} />
         </span>
       )}
-      <span>{cityName(option)}</span>
+      {/* 1199px 이하는 위 조건 줄·요약 카드에 전체 이름이 있어 제목은 공항 약칭+코드로 줄인다("인천(ICN)", 업계 방식, 2026-12-01). */}
+      <span className="place-full">{placeName(option)}</span>
+      <span className="place-short">{airportShortName(option) ?? cityName(option)}</span>
       <span className="code">({option.code})</span>
     </>
   );
