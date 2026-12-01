@@ -143,8 +143,21 @@ export function searchLocations(keyword: string): LocationOption[] {
  */
 export function resolveLocation(expression: string): LocationOption | null {
   const query = expression.trim().toLowerCase();
+  return query ? pickResolved(query, candidates(query, true)) : null;
+}
+
+/**
+ * resolveLocation과 같은 규칙을 백엔드 검색 결과에 적용한다. 백엔드가 실패하거나 2초를 넘기면 복사본으로 확정한다.
+ * 백엔드 검색은 공항이 하나뿐인 도시 행을 싣지 않아 "후쿠오카"는 후쿠오카 공항(AIRPORT:FUK)으로 확정된다(공항 코드는 같다).
+ */
+export async function resolveLocationRemote(expression: string): Promise<LocationOption | null> {
+  const query = expression.trim().toLowerCase();
   if (!query) return null;
-  const list = candidates(query, true);
+  const remote = await fetchLocations(expression.trim(), AbortSignal.timeout(2000)).catch(() => null);
+  return remote ? pickResolved(query, remote) : resolveLocation(expression);
+}
+
+function pickResolved(query: string, list: LocationOption[]): LocationOption | null {
   const same = (value: string) => value.toLowerCase() === query;
   const rules = [
     list.filter((o) => o.type === "AIRPORT" && same(o.code)),
