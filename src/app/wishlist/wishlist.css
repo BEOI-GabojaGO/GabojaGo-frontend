@@ -225,7 +225,30 @@
 
 .wishlist-flights {
   display: grid;
+  width: min(1196px, 100%);
+  margin-inline: auto;
   gap: 12px;
+}
+
+@media (width < 1800px) {
+  .wishlist-flights { width: min(952px, 100%); }
+}
+
+@media (width < 1440px) {
+  .wishlist-flights { width: min(708px, 100%); }
+}
+
+@media (700px <= width < 1200px) {
+  .wishlist-flights { width: min(952px, 100%); }
+  .wishlist-tab-panel:has(.wishlist-flights) { margin-inline: -10px; }
+}
+
+@media (600px <= width < 700px) {
+  .wishlist-flights { width: calc(100% - 40px); }
+}
+
+@media (width < 600px) {
+  .wishlist-flights { width: 100%; }
 }
 
 .wishlist-flight-toolbar {
@@ -436,16 +459,16 @@
 }
 
 .wishlist-place-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
-  padding: 2px 0 12px;
+  padding: 8px 0 12px;
+  margin-top: -8px;
   list-style: none;
 }
 
 .wishlist-place-item {
   min-width: 0;
-  flex: 0 0 min(342px, 100%);
 }
 
 .wishlist-place-card {
@@ -558,13 +581,30 @@
   outline-offset: -2px;
 }
 
-@media (max-width: 699px) {
-  .wishlist-place-list { gap: 16px; }
-  .wishlist-place-item { flex-basis: min(200px, 100%); }
-  .wishlist-place-media { height: 140px; border-radius: 20px; }
+@media (width < 1200px) {
+  .wishlist-place-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (width < 700px) {
+  .wishlist-place-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .wishlist-place-media { height: 140px; }
   .wishlist-place-heart { top: 10px; right: 10px; }
-  .wishlist-place-body { padding-inline: 6px; }
+  .wishlist-place-body { padding: 8px 2px 12px; gap: 8px; }
   .wishlist-place-body h2 { font-size: 16px; }
+}
+
+@media (width <= 420px) {
+  .wishlist-place-media { height: 120px; }
+}
+
+@media (width < 380px) {
+  .wishlist-place-media { height: 100px; }
 }
 
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
