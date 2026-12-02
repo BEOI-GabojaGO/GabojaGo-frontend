@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { BookingFeedback, feedbackDone } from "@/components/flight/booking-feedback";
 import { airlinesOf, FLAGS, querySummary, SortMenu } from "@/components/flight/flight-list-ui";
-import { cityName } from "@/components/flight/search-condition-fields";
+import { placeName, placeShortName } from "@/components/flight/search-condition-fields";
 import { prefersReducedMotion, useToast } from "@/components/main/main-ui";
 import { SiteLoader } from "@/components/site-loader";
 import { FLIGHT_SEARCH_NOT_FOUND, formatMinutes, postJson } from "@/lib/flight-client";
@@ -402,7 +402,13 @@ function Booking({ selection }: { selection: BookingSelection }) {
                 </span>
               )}
               <strong className="booking-route-summary">
-                {cityName(locations.origin)} → {cityName(locations.destination)}
+                {/* 599px 이하는 한 줄에 인원·좌석까지 있어 공항 약칭만 쓴다("인천 → 간사이", 2026-12-01). */}
+                <span className="place-full">
+                  {placeName(locations.origin)} → {placeName(locations.destination)}
+                </span>
+                <span className="place-short">
+                  {placeShortName(locations.origin)} → {placeShortName(locations.destination)}
+                </span>
               </strong>
               <span>{adults}</span>
               <i>·</i>

@@ -541,7 +541,7 @@
   .heart-button:disabled { opacity: .5; cursor: progress; }
 
   /* 시안 모바일·태블릿: 최종 선택 요약(과 예약 옵션)을 필터·정렬 줄보다 위에 둔다. */
-  @media (max-width: 899px) {
+  @media (max-width: 1199px) {
     .results-column:has(.final-selection) { display: flex; flex-direction: column; }
     .final-selection, .booking-section { order: -1; }
   }
@@ -1180,7 +1180,7 @@
     .flight-list .flight-card .airline-name, .flight-list .flight-card .airline-copy small { width: auto !important; max-width: 96px !important; }
   }
   /* 앱 전용: 최종 요약(시안은 목록 마크업을 숨김)에서는 필터·정렬 줄을 감추고 요약 상자 아래 20px을 띄운다. */
-  @media (max-width: 899px) {
+  @media (max-width: 1199px) {
     /* 시안: 오는편 단계에서 선택한 가는편 상자가 필터·정렬 줄보다 위에 온다. */
     .results-column { display: flex; flex-direction: column; }
     .results-column > .selected-section { order: -1; }
@@ -1430,7 +1430,7 @@
     .filter-panel .filter-actions .apply-button { height: 44px; border-radius: 12px; font-size: 14px; font-weight: 700; }
   }
   /* 시트 머리 아래로 목록이 흐리게 지나가게(시안 5244-5268). 넓은 화면의 닫기 버튼도 SVG X. */
-  @media (max-width: 899px) {
+  @media (max-width: 1199px) {
     .filter-panel .filter-head { position: relative; z-index: 4; isolation: isolate; }
     .filter-panel .filter-head::after { content: ""; position: absolute; z-index: 0; top: -16px; right: -100px; left: -100px; height: 52px; pointer-events: none; background: linear-gradient(to bottom, #fff 0%, #fffc 55%, #fff3 100%); }
     .filter-panel .filter-head > * { position: relative; z-index: 1; }
@@ -1557,3 +1557,15 @@ body.search-edit-open { overflow: hidden; }
   .flight-page .filter-panel .filter-airline-logo{width:22px;height:22px;flex-basis:22px;border-radius:7px}
   .flight-page .filter-panel .filter-airline-content em{margin-left:2px;font-size:12px;line-height:16px}
 }
+
+/* 결과 제목 장소 이름: 1200px 이상은 "서울 인천", 미만은 "인천"(위 조건 줄·요약 카드에 전체 이름이 있고, 900~1199는 정렬 상자와 겹친다, 2026-12-01). */
+.flight-page .route-title .place-short { display: none; }
+@media (max-width: 1199px) {
+  .flight-page .route-title .place-full { display: none; }
+  .flight-page .route-title .place-short { display: inline; }
+}
+
+/* 조건 수정 서랍 장소 칸: 좁으면 이름만 말줄임하고 공항 코드는 항공 예약 사이트처럼 항상 보인다(2026-12-01). */
+.search-edit-field strong.edit-field-place { display: flex; min-width: 0; max-width: 100%; }
+.search-edit-field .edit-field-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-edit-field .edit-field-place .edit-field-code { flex: none; margin-left: .3em; white-space: nowrap; }
