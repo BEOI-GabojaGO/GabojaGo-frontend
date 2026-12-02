@@ -201,6 +201,27 @@ export async function fetchLocations(keyword: string, signal?: AbortSignal): Pro
   return result.ok ? result.data : null;
 }
 
+/** 이름에서 규칙으로 만들기 어려운 공항 약칭(국가명이 들어간 이름 등). */
+const SHORT_NAME_OVERRIDES: Record<string, string> = { TPE: "타오위안" };
+
+/**
+ * 공항이 2개 이상인 도시의 공항이면 약칭("인천", "간사이"), 아니면 null(도시 이름만 보여 준다).
+ * 약칭은 공항 이름에서 끝의 "국제공항"·"공항"과 앞의 도시 이름을 뗀다(붙여 쓰기·띄어 쓰기 모두).
+ * ponytail: 도시의 공항 개수는 이 복사본으로 판단한다. 복사본에 없는 새 공항은 null(도시 이름만) — 백엔드가 개수나 약칭을 내려 주면 그걸 쓴다.
+ */
+export function airportShortName(option: LocationOption): string | null {
+  if (option.type !== "AIRPORT") return null;
+  const city = CITIES.find(([, , , , , airports]) => airports.some(([code]) => code === option.code));
+  if (!city || city[5].length < 2) return null;
+  if (SHORT_NAME_OVERRIDES[option.code]) return SHORT_NAME_OVERRIDES[option.code];
+  const cityName = option.cityNameKo ?? city[1];
+  const short = option.nameKo
+    .replace(/\s*(국제)?\s*공항$/, "")
+    .replace(new RegExp(`^${cityName}\\s*`), "")
+    .trim();
+  return short || null;
+}
+
 /** 페이지 간에 넘긴 `type:code`(예: `CITY:SEL`, `AIRPORT:ICN`)를 다시 선택지로 바꾼다. */
 export function findLocation(type: LocationOption["type"], code: string): LocationOption | null {
   for (const city of CITIES) {

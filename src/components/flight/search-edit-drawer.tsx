@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { conditionFrom, GoScrollbar, useConditionForm, type InitialCondition } from "@/components/flight/condition-form";
 import { FLAGS } from "@/components/flight/flight-list-ui";
-import { cityName } from "@/components/flight/search-condition-fields";
+import { placeName } from "@/components/flight/search-condition-fields";
 import { useToast } from "@/components/main/main-ui";
 import type { LocationOption } from "@/lib/flight-types";
 
@@ -77,8 +77,10 @@ export function SearchEditDrawer({ open, request, locations, onClose }: InitialC
             <img src={`/main/${FLAGS[option.countryNameKo]}`} alt={option.countryNameKo} />
           </span>
         )}
-        <strong>
-          {cityName(option)} <span className="edit-field-code">({option.code})</span>
+        {/* 칸이 좁으면 이름만 말줄임하고 코드는 남긴다("오사카 간… (KIX)"). */}
+        <strong className="edit-field-place">
+          <span className="edit-field-name">{placeName(option)}</span>
+          <span className="edit-field-code">({option.code})</span>
         </strong>
       </span>
     ) : (
