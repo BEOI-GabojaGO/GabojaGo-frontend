@@ -148,15 +148,27 @@ export function useConditionForm(
   );
   const [picker, setPicker] = useState<PickerType | null>(null);
   const [closing, setClosing] = useState(false);
+  const [entering, setEntering] = useState(false);
   const [error, setError] = useState("");
   const triggers = useRef<Partial<Record<PickerType, HTMLButtonElement | null>>>({});
   const panel = useRef<HTMLElement>(null);
   const closeTimer = useRef<number>(undefined);
+  const enteringFrame = useRef<number>(0);
   const [panelPosition, setPanelPosition] = useState<{ left: number; top: number }>();
   const narrow = useMediaQuery(FULL_SCREEN_QUERY);
   const fullScreen = narrow && !!picker && (picker !== "passengers" || chain);
   // 전체 화면 장소 선택기는 안쪽 내용이 차례로 사라진 뒤(340ms), 일정·탑승객은 버튼까지 내려간 뒤(260ms) 닫는다(시안).
   const closeDelay = fullScreen ? (isLocation(picker) ? 340 : 260) : 180;
+
+  function beginEntering() {
+    if (enteringFrame.current) window.cancelAnimationFrame(enteringFrame.current);
+    setEntering(false);
+    if (prefersReducedMotion()) return;
+    enteringFrame.current = window.requestAnimationFrame(() => {
+      enteringFrame.current = 0;
+      setEntering(true);
+    });
+  }
 
   /** 닫힘 애니메이션 뒤에 피커를 내리고 누른 칸으로 포커스를 돌려준다. */
   function closePicker() {
@@ -175,18 +187,25 @@ export function useConditionForm(
   /** 전체 화면 도착지 → 출발지: 지금 선택기를 닫고 70ms 뒤 새로 연다(시안 mobileLocationTransition). */
   function switchPicker(type: PickerType) {
     window.clearTimeout(closeTimer.current);
-    if (prefersReducedMotion()) return setPicker(type);
+    if (prefersReducedMotion()) {
+      beginEntering();
+      return setPicker(type);
+    }
     setClosing(true);
     closeTimer.current = window.setTimeout(() => {
       setPicker(null);
       setClosing(false);
-      closeTimer.current = window.setTimeout(() => setPicker(type), 70);
+      closeTimer.current = window.setTimeout(() => {
+        beginEntering();
+        setPicker(type);
+      }, 70);
     }, closeDelay);
   }
 
   function openPicker(type: PickerType) {
     window.clearTimeout(closeTimer.current);
     setClosing(false);
+    beginEntering();
     setPicker(type);
   }
 
@@ -229,7 +248,10 @@ export function useConditionForm(
   useEffect(() => {
     if (!picker) return;
     // 패널 위치를 잡기 전에 포커스가 가면 브라우저가 그쪽으로 페이지를 스크롤한다(1,000px 넘게 튐). 스크롤은 막는다.
-    panel.current?.querySelector<HTMLElement>("input,button:not(.picker-close):not(.origin-selected-switch):not(.origin-clear-button)")?.focus({ preventScroll: true });
+    // 모바일 도착지는 퍼블리싱처럼 진입 모션이 끝난 뒤 420ms 후 검색란에 focus한다.
+    const focusTarget = () => panel.current?.querySelector<HTMLElement>("input,button:not(.picker-close):not(.origin-selected-switch):not(.origin-clear-button)")?.focus({ preventScroll: true });
+    const delayDestinationFocus = fullScreen && picker === "destination";
+    const focusTimer = delayDestinationFocus ? window.setTimeout(focusTarget, 420) : !fullScreen || !isLocation(picker) ? window.setTimeout(focusTarget, 0) : undefined;
 
     function onPointerDown(event: MouseEvent) {
       const target = event.target as Element;
@@ -258,10 +280,11 @@ export function useConditionForm(
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      if (focusTimer !== undefined) window.clearTimeout(focusTimer);
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [picker]);
+  }, [picker, fullScreen]);
 
   const { origin, destination } = state;
   const oneway = state.trip === "oneway";
@@ -346,7 +369,7 @@ export function useConditionForm(
         // 종류가 바뀌면 새로 그려 등장 애니메이션을 다시 돌린다.
         key={picker}
         ref={panel}
-        className={`picker-panel ${PICKER_CLASSES[picker]}${isLocation(picker) ? ` ${picker}-picker` : ""}${fullScreen ? " is-full-screen" : ""}${closing ? " is-closing" : ""}`}
+        className={`picker-panel ${PICKER_CLASSES[picker]}${isLocation(picker) ? ` ${picker}-picker` : ""}${fullScreen ? " is-full-screen" : ""}${entering && !closing ? " is-entering" : ""}${closing ? " is-closing" : ""}`}
         style={fullScreen ? undefined : panelPosition}
         id="picker-panel"
         role="dialog"
@@ -505,7 +528,7 @@ function LocationPicker({ label, onSelect, selectedOrigin }: { label: string; on
           <label className="sr-only" htmlFor="airport-query">
             {label} 검색
           </label>
-          <div className={`origin-search${selectedOrigin ? " origin-destination-search" : ""}`}>
+          <div className="origin-search">
             <Img className="search-icon-image" name="search.svg" />
             <input id="airport-query" autoComplete="off" placeholder={`${label}를 검색해 주세요.`} value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>

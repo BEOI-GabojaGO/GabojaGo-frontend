@@ -686,3 +686,15 @@ html:has(.main-page){
     text-overflow:clip;
   }
 }
+
+/* Match the published mobile login pressed states. */
+.main-page .login-submit:active{background:#c8104f}
+@media(max-width:599px){
+  .main-page .login{-webkit-tap-highlight-color:transparent}
+  .main-page .login:active{
+    background:transparent !important;
+    background-image:none !important;
+    color:#c8104f !important;
+    box-shadow:none !important;
+  }
+}
