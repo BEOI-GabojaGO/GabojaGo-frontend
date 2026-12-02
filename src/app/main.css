@@ -579,3 +579,36 @@ footer{position:relative;z-index:3}
 @keyframes ticket-heart-fill-out{ 0%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(.72)} }
 @keyframes ticket-heart-burst{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.52);box-shadow:0 0 0 0 rgba(255,56,92,0)} 22%{opacity:.5;transform:translate(-50%,-50%) scale(.8);box-shadow:0 0 0 0 rgba(255,56,92,.08)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.75);box-shadow:0 0 0 7px rgba(255,56,92,0)} }
 @keyframes ticket-heart-sparks{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.5) rotate(0deg)} 22%{opacity:1} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.2) rotate(18deg)} }
+
+/* Main publishing match, stage 1. Keep the existing header behavior and hero rotation while restoring the published layer geometry. */
+.main-page .header{z-index:40}
+.main-page .hero-background{position:absolute;inset:0;height:auto}
+.main-page .hero::after{position:absolute;inset:0;height:auto}
+
+@media(max-width:599px){
+  .main-page .hero{
+    min-height:588px;
+    height:auto;
+    padding:120px 20px 100px;
+  }
+  .main-page .hero-text>p{display:block}
+}
+
+/* Main publishing match, stage 1. Apply the viewport scrollbar only while the main page is mounted. */
+html:has(.main-page){
+  scrollbar-gutter:stable;
+  scrollbar-color:#ff385c transparent;
+  scrollbar-width:thin;
+}
+@supports selector(::-webkit-scrollbar){
+  html:has(.main-page){scrollbar-color:auto;scrollbar-width:auto}
+  html:has(.main-page)::-webkit-scrollbar{width:5px;height:5px}
+  html:has(.main-page)::-webkit-scrollbar-track{background:transparent;border-radius:999px}
+  html:has(.main-page)::-webkit-scrollbar-thumb{background:#ff385c;border:1px solid transparent;border-radius:999px}
+  html:has(.main-page)::-webkit-scrollbar-thumb:hover{background:#b90446}
+  html:has(.main-page)::-webkit-scrollbar-corner{background:transparent}
+}
+@media(max-width:599px){
+  html:has(.main-page){scrollbar-width:none}
+  html:has(.main-page)::-webkit-scrollbar{display:none;width:0;height:0}
+}
