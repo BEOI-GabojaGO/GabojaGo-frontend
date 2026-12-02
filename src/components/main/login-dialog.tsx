@@ -23,6 +23,14 @@ function AccountMenu({ nickname, onLogout, showWishlistLink }: {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const logoutPointerActivated = useRef(false);
+  const logoutPressCancelled = useRef(false);
+
+  function isLogoutPointerInside(event: { clientX: number; clientY: number; currentTarget: HTMLButtonElement }) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX >= rect.left && event.clientX <= rect.right
+      && event.clientY >= rect.top && event.clientY <= rect.bottom;
+  }
 
   // 열려 있을 때 바깥을 누르거나 ESC를 누르면 닫는다.
   useEffect(() => {
@@ -77,7 +85,30 @@ function AccountMenu({ nickname, onLogout, showWishlistLink }: {
             type="button"
             role="menuitem"
             data-account-action="logout"
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              logoutPointerActivated.current = true;
+              logoutPressCancelled.current = false;
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!logoutPointerActivated.current || isLogoutPointerInside(event)) return;
+              logoutPressCancelled.current = true;
+            }}
+            onPointerUp={(event) => {
+              if (logoutPointerActivated.current && !isLogoutPointerInside(event)) {
+                logoutPressCancelled.current = true;
+              }
+            }}
+            onPointerCancel={() => {
+              logoutPressCancelled.current = true;
+            }}
             onClick={() => {
+              const viaPointer = logoutPointerActivated.current;
+              const pressCancelled = logoutPressCancelled.current;
+              logoutPointerActivated.current = false;
+              logoutPressCancelled.current = false;
+              if (viaPointer && pressCancelled) return;
               setOpen(false);
               onLogout();
             }}
