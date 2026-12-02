@@ -19,3 +19,8 @@ export function placeName(option: LocationOption) {
   const short = airportShortName(option);
   return short ? `${cityName(option)} ${short}` : cityName(option);
 }
+
+/** 좁은 자리용 장소 이름. 공항 약칭("인천")이 있으면 그것만, 없으면 도시 이름. */
+export function placeShortName(option: LocationOption) {
+  return airportShortName(option) ?? cityName(option);
+}

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from "react";
-import { cityName } from "@/components/flight/search-condition-fields";
+import { cityName, placeName } from "@/components/flight/search-condition-fields";
 import { Img, prefersReducedMotion, useMediaQuery } from "@/components/main/main-ui";
 import { toSearchQuery, type InitialSearch } from "@/lib/flight-search-params";
 import type { LocationOption, OneWaySearchRequest, TravelClass } from "@/lib/flight-types";
@@ -490,11 +490,11 @@ function LocationPicker({ label, onSelect, selectedOrigin }: { label: string; on
         <div className="origin-search-stack">
           {selectedOrigin?.option && (
             <div className="origin-search origin-selected-search">
-              <button className="origin-selected-switch" type="button" aria-label={`출발지 ${cityName(selectedOrigin.option)} 변경`} onClick={selectedOrigin.onSwitch}>
+              <button className="origin-selected-switch" type="button" aria-label={`출발지 ${placeName(selectedOrigin.option)} 변경`} onClick={selectedOrigin.onSwitch}>
                 <span className="origin-selected-flag">
                   <Img name={regionFlag(selectedOrigin.option)} />
                 </span>
-                <span className="origin-selected-value">{cityName(selectedOrigin.option)}</span>
+                <span className="origin-selected-value">{placeName(selectedOrigin.option)}</span>
                 <span className="origin-selected-label">출발지</span>
               </button>
               <button className="origin-clear-button" type="button" aria-label="출발지 선택 지우기" onClick={selectedOrigin.onClear}>

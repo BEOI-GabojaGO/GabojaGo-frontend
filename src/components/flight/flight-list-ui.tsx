@@ -5,8 +5,7 @@ import { FLAGS } from "@/lib/flags";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SearchEditDrawer } from "@/components/flight/search-edit-drawer";
-import { cityName, placeName, TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
-import { airportShortName } from "@/lib/locations";
+import { cityName, placeName, placeShortName, TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
 import { prefersReducedMotion } from "@/components/main/main-ui";
 import { loginHref } from "@/lib/auth-client";
 import { formatMinutes, postJson, requestJson } from "@/lib/flight-client";
@@ -848,7 +847,7 @@ function Place({ option }: { option: LocationOption }) {
       )}
       {/* 1199px 이하는 위 조건 줄·요약 카드에 전체 이름이 있어 제목은 공항 약칭+코드로 줄인다("인천(ICN)", 업계 방식, 2026-12-01). */}
       <span className="place-full">{placeName(option)}</span>
-      <span className="place-short">{airportShortName(option) ?? cityName(option)}</span>
+      <span className="place-short">{placeShortName(option)}</span>
       <span className="code">({option.code})</span>
     </>
   );
