@@ -23,7 +23,9 @@ body.login-open{overflow:hidden}
 .login-form input{height:53px;width:100%;border:1px solid #ddd;border-radius:12px;background:#fff;color:#333;padding:0 14px;font-size:14px;outline:none}
 .login-form input::placeholder{color:#bdbdbd}
 .login-form input:focus{border-color:var(--pink);box-shadow:0 0 0 3px #ff385c17}
-.login-form input[aria-invalid=true]{border-color:#ff385c}
+/* main.css의 범위가 .main-page로 중첩되어 전역 focus-visible보다 우선되도록 명시한다. */
+.login-form input:focus-visible{outline:none;outline-offset:0}
+.login-form input[aria-invalid=true]{border-color:var(--pink)}
 .field-error{min-height:0;margin:7px 0 0;color:var(--pink);font-size:13px;line-height:15px}.field-error:empty{display:none}
 .login-submit{height:53px;width:100%;margin-top:32px;border-radius:20px;background:var(--pink);color:white;font-size:14px;font-weight:600}
 .login-submit:hover{background:#e31c5a}
