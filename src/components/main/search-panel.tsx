@@ -145,6 +145,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   useLayoutEffect(() => {
     const list = tabList.current!;
     const hero = list.closest<HTMLElement>(".hero")!;
+    hero.classList.toggle("mbti-hero-mode", mbti);
     function sync() {
       const tab = tabRefs.current[activeIndex];
       const bar = indicator.current;
@@ -166,7 +167,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     observer.observe(hero);
     void document.fonts?.ready.then(sync);
     return () => observer.disconnect();
-  }, [activeIndex]);
+  }, [activeIndex, mbti]);
 
   // 탭 전환: 나가는 내용은 170ms 흐려지며 올라가고 새 내용은 아래에서 올라온다. 패널·히어로 높이는 420ms에 걸쳐 바뀐다.
   // 모바일에서 짧은 탭 → 조건·MBTI는 패널을 clip-path로 펼치고 아래 본문이 따라 내려간다(시안 activateTab).

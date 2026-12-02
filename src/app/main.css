@@ -576,18 +576,65 @@ footer{position:relative;z-index:3}
 @keyframes ticket-heart-burst{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.52);box-shadow:0 0 0 0 rgba(255,56,92,0)} 22%{opacity:.5;transform:translate(-50%,-50%) scale(.8);box-shadow:0 0 0 0 rgba(255,56,92,.08)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.75);box-shadow:0 0 0 7px rgba(255,56,92,0)} }
 @keyframes ticket-heart-sparks{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.5) rotate(0deg)} 22%{opacity:1} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.2) rotate(18deg)} }
 
-/* Main publishing match, stage 1. Keep the existing header behavior and hero rotation while restoring the published layer geometry. */
+/* Match the published pinned hero layer and its tab-height transition. */
+.main-page{--hero-height:589px}
 .main-page .header{z-index:40}
-.main-page .hero-background{position:absolute;inset:0;height:auto}
-.main-page .hero::after{position:absolute;inset:0;height:auto}
+.main-page main#home{position:relative;z-index:0;background:#fff}
+.main-page .hero-background{
+  position:fixed;
+  top:0;
+  right:0;
+  bottom:auto;
+  left:0;
+  height:var(--hero-height);
+  z-index:0;
+  transition:height 420ms cubic-bezier(.22,1,.36,1);
+}
+.main-page .hero::after{
+  position:fixed;
+  top:0;
+  right:0;
+  bottom:auto;
+  left:0;
+  height:var(--hero-height);
+  z-index:1;
+  pointer-events:none;
+  transition:height 420ms cubic-bezier(.22,1,.36,1);
+}
+.main-page .hero-copy,
+.main-page .search-panel{position:relative;z-index:2}
+.main-page .content{position:relative;z-index:3}
+.main-page .content::before{
+  content:'';
+  position:absolute;
+  z-index:-1;
+  top:0;
+  bottom:-96px;
+  left:50%;
+  width:100vw;
+  transform:translateX(-50%);
+  background:#fff;
+  pointer-events:none;
+}
+.main-page footer{position:relative;z-index:3}
 
 @media(max-width:599px){
+  .main-page{--hero-height:588px}
   .main-page .hero{
-    min-height:588px;
     height:auto;
-    padding:120px 20px 100px;
+    min-height:0;
+    padding:120px 20px 76px;
   }
-  .main-page .hero-text>p{display:block}
+  .main-page .hero-text>p{display:none}
+}
+
+@media(min-width:600px) and (max-width:740px){
+  .main-page{--hero-height:621px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .main-page .hero-background,
+  .main-page .hero::after{transition:none}
 }
 
 /* Main publishing match, stage 1. Apply the viewport scrollbar only while the main page is mounted. */
