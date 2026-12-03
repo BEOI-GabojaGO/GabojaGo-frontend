@@ -74,19 +74,44 @@ type TabTransition = { fromPanel: number; fromHero: number; fromContentTop: numb
 function createGhost(panel: HTMLElement, content: HTMLElement) {
   const p = panel.getBoundingClientRect();
   const r = content.getBoundingClientRect();
+  const style = getComputedStyle(content);
   const ghost = content.cloneNode(true) as HTMLElement;
   for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>("[id]")]) node.removeAttribute("id");
   ghost.querySelectorAll("[name]").forEach((node) => node.removeAttribute("name"));
+  ghost.querySelectorAll("button,input,select,textarea,a").forEach((node) => node.setAttribute("tabindex", "-1"));
   ghost.classList.add("tab-content-ghost");
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
-  Object.assign(ghost.style, { left: `${r.left - p.left}px`, top: `${r.top - p.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  Object.assign(ghost.style, {
+    left: `${r.left - p.left}px`,
+    top: `${r.top - p.top}px`,
+    width: `${r.width}px`,
+    height: `${r.height}px`,
+    display: style.display,
+    boxSizing: style.boxSizing,
+    padding: style.padding,
+    flexDirection: style.flexDirection,
+    alignItems: style.alignItems,
+    justifyContent: style.justifyContent,
+    flexWrap: style.flexWrap,
+    gap: style.gap,
+  });
   // MBTI 버튼 폭·여백은 #mbti-content 선택자로 정해지므로 id를 지운 복제본에는 계산값을 그대로 옮긴다.
   const from = content.querySelector<HTMLElement>(".mbti-submit");
   const to = ghost.querySelector<HTMLElement>(".mbti-submit");
   if (from && to) {
     const c = getComputedStyle(from);
-    Object.assign(to.style, { width: c.width, height: c.height, margin: c.margin, padding: c.padding, alignSelf: c.alignSelf });
+    Object.assign(to.style, {
+      width: c.width,
+      height: c.height,
+      minHeight: c.minHeight,
+      marginTop: c.marginTop,
+      marginRight: c.marginRight,
+      marginBottom: c.marginBottom,
+      marginLeft: c.marginLeft,
+      padding: c.padding,
+      alignSelf: c.alignSelf,
+    });
   }
   panel.append(ghost);
   return ghost;
@@ -104,6 +129,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   const tabList = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const transition = useRef<TabTransition | null>(null);
+  const transitionVersion = useRef(0);
   const animations = useRef<Animation[]>([]);
   const indicator = useRef<HTMLSpanElement>(null);
   const { show, dialog } = useInfoDialog();
@@ -119,6 +145,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   useLayoutEffect(() => {
     const list = tabList.current!;
     const hero = list.closest<HTMLElement>(".hero")!;
+    hero.classList.toggle("mbti-hero-mode", mbti);
     function sync() {
       const tab = tabRefs.current[activeIndex];
       const bar = indicator.current;
@@ -140,7 +167,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     observer.observe(hero);
     void document.fonts?.ready.then(sync);
     return () => observer.disconnect();
-  }, [activeIndex]);
+  }, [activeIndex, mbti]);
 
   // 탭 전환: 나가는 내용은 170ms 흐려지며 올라가고 새 내용은 아래에서 올라온다. 패널·히어로 높이는 420ms에 걸쳐 바뀐다.
   // 모바일에서 짧은 탭 → 조건·MBTI는 패널을 clip-path로 펼치고 아래 본문이 따라 내려간다(시안 activateTab).
@@ -149,6 +176,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     transition.current = null;
     const panel = panelRef.current;
     if (!t || !panel) return;
+    const version = transitionVersion.current;
     const hero = panel.closest<HTMLElement>(".hero")!;
     const content = document.querySelector<HTMLElement>(".main-page .content");
     const incoming = document.getElementById(CONTENT_ID[mode])!;
@@ -163,6 +191,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     const toPanel = panel.getBoundingClientRect().height;
     const toHero = hero.getBoundingClientRect().height;
     const reset = () => {
+      if (version !== transitionVersion.current) return;
       panel.style.overflow = hero.style.overflow = "";
       panel.classList.remove("mobile-condition-entering");
       content?.classList.remove("mobile-condition-following");
@@ -200,6 +229,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     const next = TABS[index].mode;
     const panel = panelRef.current;
     if (next !== mode && panel && !prefersReducedMotion()) {
+      transitionVersion.current += 1;
       animations.current.forEach((a) => a.cancel());
       animations.current = [];
       panel.querySelectorAll(".tab-content-ghost").forEach((ghost) => ghost.remove());

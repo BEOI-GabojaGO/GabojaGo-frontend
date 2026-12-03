@@ -3,7 +3,6 @@
 body.picker-open,body.ai-open{overflow:hidden}
 
 @keyframes hero-slide{0%{opacity:0}2.88%{opacity:1}15.38%{opacity:1}18.27%{opacity:0}100%{opacity:0}}
-@keyframes tab-content-in{from{opacity:0;transform:translateY(10px)}}
 .main-page{
 *{box-sizing:border-box}button,input{font:inherit}button{border:0;background:none;padding:0;cursor:pointer;color:inherit}button:disabled{cursor:default}a{color:inherit;text-decoration:none}p,h1,h2,h3{margin:0}img{display:block}button:focus-visible,a:focus-visible,input:focus-visible,.track:focus-visible{outline:2px solid var(--pink);outline-offset:4px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.mobile-only,.mobile-break{display:none}
 .header{position:fixed;top:0;left:0;width:100%;height:54px;z-index:32;background:rgba(255,255,255,.1);backdrop-filter:blur(15px);box-shadow:0 2px 2px #0000000f}.header-inner{max-width:var(--content);margin:auto;height:100%;display:flex;align-items:center;justify-content:space-between}.brand{font-size:18px;font-weight:700;color:#101828;white-space:nowrap;line-height:22px}.brand span{color:var(--pink)}.login{height:36px;border-radius:12px;background:var(--pink);color:white;font-weight:500;padding:8px 14px;line-height:17px}
@@ -320,9 +319,6 @@ footer{position:relative;z-index:3}
 .login:hover{background:#e31c5a}
 @media(max-width:599px){.login:hover{background:transparent;color:#e31c5a}}
 
-/* 탭을 바꾸면 새 패널이 아래에서 떠오른다. */#search-content:not([hidden]),#condition-content:not([hidden]),#mbti-content:not([hidden]){animation:tab-content-in 300ms cubic-bezier(.22,1,.36,1) 55ms backwards}
-@media(prefers-reduced-motion:reduce){#search-content,#condition-content,#mbti-content{animation:none!important}}
-
 /* ---------- 1105 시안: 메인 ---------- */&{--section-gap:60px}
 .content{margin-top:0}
 
@@ -579,3 +575,126 @@ footer{position:relative;z-index:3}
 @keyframes ticket-heart-fill-out{ 0%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(.72)} }
 @keyframes ticket-heart-burst{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.52);box-shadow:0 0 0 0 rgba(255,56,92,0)} 22%{opacity:.5;transform:translate(-50%,-50%) scale(.8);box-shadow:0 0 0 0 rgba(255,56,92,.08)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.75);box-shadow:0 0 0 7px rgba(255,56,92,0)} }
 @keyframes ticket-heart-sparks{ 0%{opacity:0;transform:translate(-50%,-50%) scale(.5) rotate(0deg)} 22%{opacity:1} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.2) rotate(18deg)} }
+
+/* Match the published pinned hero layer and its tab-height transition. */
+.main-page{--hero-height:589px}
+.main-page .header{z-index:40}
+.main-page main#home{position:relative;z-index:0;background:#fff}
+.main-page .hero-background{
+  position:fixed;
+  top:0;
+  right:0;
+  bottom:auto;
+  left:0;
+  height:var(--hero-height);
+  z-index:0;
+  transition:height 420ms cubic-bezier(.22,1,.36,1);
+}
+.main-page .hero::after{
+  position:fixed;
+  top:0;
+  right:0;
+  bottom:auto;
+  left:0;
+  height:var(--hero-height);
+  z-index:1;
+  pointer-events:none;
+  transition:height 420ms cubic-bezier(.22,1,.36,1);
+}
+.main-page .hero-copy,
+.main-page .search-panel{position:relative;z-index:2}
+.main-page .content{position:relative;z-index:3}
+.main-page .content::before{
+  content:'';
+  position:absolute;
+  z-index:-1;
+  top:0;
+  bottom:-96px;
+  left:50%;
+  width:100vw;
+  transform:translateX(-50%);
+  background:#fff;
+  pointer-events:none;
+}
+.main-page footer{position:relative;z-index:3}
+
+@media(max-width:599px){
+  .main-page{--hero-height:588px}
+  .main-page .hero{
+    height:auto;
+    min-height:0;
+    padding:120px 20px 76px;
+  }
+  .main-page .hero-text>p{display:none}
+}
+
+@media(min-width:600px) and (max-width:740px){
+  .main-page{--hero-height:621px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .main-page .hero-background,
+  .main-page .hero::after{transition:none}
+}
+
+/* Main publishing match, stage 1. Apply the viewport scrollbar only while the main page is mounted. */
+html:has(.main-page){
+  scroll-behavior:smooth;
+  scrollbar-gutter:stable;
+  scrollbar-color:#ff385c transparent;
+  scrollbar-width:thin;
+  overflow-x:hidden;
+}
+@supports selector(::-webkit-scrollbar){
+  html:has(.main-page){scrollbar-color:auto;scrollbar-width:auto}
+  html:has(.main-page)::-webkit-scrollbar{width:5px;height:5px}
+  html:has(.main-page)::-webkit-scrollbar-track{background:transparent;border-radius:999px}
+  html:has(.main-page)::-webkit-scrollbar-thumb{background:#ff385c;border:1px solid transparent;border-radius:999px}
+  html:has(.main-page)::-webkit-scrollbar-thumb:hover{background:#b90446}
+  html:has(.main-page)::-webkit-scrollbar-corner{background:transparent}
+}
+@media(max-width:599px){
+  .main-page .login{padding:8px}
+  .main-page .benefits h2,
+  .main-page .destinations h2,
+  .main-page .countries h2{font-size:18px;line-height:28px}
+  .main-page footer{padding:40px 0}
+  html:has(.main-page){scrollbar-width:none}
+  html:has(.main-page)::-webkit-scrollbar{display:none;width:0;height:0}
+}
+
+/* Match the published desktop rhythm outside the recommendation-card internals. */
+.main-page .carousel-section{gap:24px}
+
+/* Match the published recommendation-card text rhythm without changing card data or behavior. */
+@media(min-width:600px){
+  .main-page .travel-label{left:24px;top:133px;gap:6px}
+  .main-page .travel-name{font-size:26px;line-height:31px}
+  .main-page .travel-country{font-size:16px;line-height:19px;padding-left:2px}
+  .main-page .travel-description{font-size:14px;line-height:18px}
+}
+@media(max-width:599px){
+  .main-page .travel-label{left:16px;top:76px;gap:6px}
+  .main-page .travel-name{font-size:20px;line-height:24px}
+  .main-page .travel-country{font-size:12px;line-height:14px;padding-left:2px}
+  .main-page .travel-description{
+    height:auto;
+    min-height:19px;
+    line-height:19px;
+    white-space:normal;
+    overflow:visible;
+    text-overflow:clip;
+  }
+}
+
+/* Match the published mobile login pressed states. */
+.main-page .login-submit:active{background:#c8104f}
+@media(max-width:599px){
+  .main-page .login{-webkit-tap-highlight-color:transparent}
+  .main-page .login:active{
+    background:transparent !important;
+    background-image:none !important;
+    color:#c8104f !important;
+    box-shadow:none !important;
+  }
+}
