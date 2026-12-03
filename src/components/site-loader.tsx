@@ -4,9 +4,21 @@
  * 공통 로딩 화면. busy가 없으면 CSS로 잠깐 보였다 사라지고(페이지 진입),
  * busy면 렌더되는 동안 계속 떠 있다(SerpApi를 부르는 항공권 검색 등).
  */
-export function SiteLoader({ label, busy = false }: { label: string; busy?: boolean }) {
+export function SiteLoader({
+  label,
+  busy = false,
+  className = "",
+}: {
+  label: string;
+  busy?: boolean;
+  className?: string;
+}) {
   return (
-    <div className={`site-loader${busy ? " is-busy" : ""}`} role="status" aria-label={label}>
+    <div
+      className={`site-loader${busy ? " is-busy" : ""}${className ? ` ${className}` : ""}`}
+      role="status"
+      aria-label={label}
+    >
       <div className="site-loader-route" aria-hidden="true">
         <span className="site-loader-start" />
         <svg className="site-loader-line" viewBox="0 0 150 30" preserveAspectRatio="none">

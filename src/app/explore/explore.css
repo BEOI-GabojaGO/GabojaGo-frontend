@@ -220,17 +220,18 @@
   .dialog-body { font-size: 14px; line-height: 1.8; }
 
   /* 등장: 로더가 사라질 때(850ms) 히어로 문구, 목록 제목·카드(60ms 간격), 푸터 순서. 카드는 데이터가 온 뒤 그려져 시작 지연 없이 간격만 둔다. */
-  &.intro-revealing .site-header { animation: explore-content-fade 420ms cubic-bezier(.22,1,.36,1) 60ms both; }
-  &.intro-revealing .hero-slides { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) both; }
-  &.intro-revealing .hero-shade { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) both; }
+  &.intro-revealing .site-header { animation: explore-content-fade 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 60ms) both; }
+  &.intro-revealing .hero-slides { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 120ms) both; }
+  &.intro-revealing .hero-shade { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 120ms) both; }
   &.intro-hero-revealing .hero-photo { transition: none; }
-  &.intro-revealing .hero-title-group h1 { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 180ms both; }
-  &.intro-revealing .hero-title-group > p { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 240ms both; }
-  &.intro-revealing .hero-content .primary-button { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 300ms both; }
-  &.intro-revealing .collection .section-heading { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--intro-heading-delay, 400ms) both; }
-  &.intro-revealing .collection .card { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) calc(var(--intro-card-delay, 460ms) + var(--i, 0) * 60ms) both; }
+  &.intro-revealing .hero-title-group h1 { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 180ms) both; }
+  &.intro-revealing .hero-title-group > p { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 240ms) both; }
+  &.intro-revealing .hero-content .primary-button { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 300ms) both; }
+  &.intro-revealing .collection .section-heading { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, var(--intro-heading-delay, 400ms)) both; }
+  &.intro-revealing .collection .card { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, calc(var(--intro-card-delay, 460ms) + var(--i, 0) * 60ms)) both; }
   .collection .card:nth-child(2) { --i: 1; } .collection .card:nth-child(3) { --i: 2; } .collection .card:nth-child(4) { --i: 3; } .collection .card:nth-child(5) { --i: 4; } .collection .card:nth-child(n+6) { --i: 5; }
-  &.intro-revealing .footer-inner { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 1300ms both; }
+  &.intro-revealing .footer-inner { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--explore-intro-delay, 1300ms) both; }
+  &.intro-revealing .intro-skip { animation: none !important; opacity: 1 !important; transform: none !important; }
 
   @media (prefers-reduced-motion: reduce) {
     &.intro-revealing :is(.site-header, .hero-slides, .hero-title-group h1, .hero-title-group > p, .hero-content .primary-button, .collection .section-heading, .collection .card, .footer-inner) {

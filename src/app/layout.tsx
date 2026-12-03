@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { RouteTransitionLoader } from "@/components/route-transition-loader";
 import { SiteLoader } from "@/components/site-loader";
 import "./globals.css";
 
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {/* 새로고침·첫 접속 때만 보인다. 레이아웃은 클라이언트 이동 때 다시 그려지지 않는다. */}
         <SiteLoader label="가보자GO 페이지를 불러오는 중" />
+        <RouteTransitionLoader />
         {children}
       </body>
     </html>
