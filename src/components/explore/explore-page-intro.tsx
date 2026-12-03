@@ -44,8 +44,8 @@ function prepareRestoredScrollItems(page: HTMLElement, prepared: WeakSet<HTMLEle
     if (prepared.has(element)) return;
 
     const rect = element.getBoundingClientRect();
-    const isFixed = getComputedStyle(element).position === "fixed";
-    const isPast = isFixed || rect.bottom <= 0;
+    // fixed 요소도 현재 화면에 보이는 히어로·GNB이므로 position만으로 지난 콘텐츠로 처리하지 않는다.
+    const isPast = rect.bottom <= 0;
 
     if (isPast) {
       element.classList.add("intro-skip");
