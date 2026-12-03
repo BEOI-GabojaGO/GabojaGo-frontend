@@ -309,22 +309,29 @@
   }
 
   /* 퍼블리싱 기준 브랜딩 스크롤바. 카드 트랙 자체는 위에서 숨긴다. */
-  * { scrollbar-color: var(--pink) transparent; scrollbar-width: thin; }
-  @supports selector(::-webkit-scrollbar) {
-    * { scrollbar-width: auto; scrollbar-color: auto; }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb { background: var(--pink); border: 1px solid transparent; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #e31c5a; }
-    ::-webkit-scrollbar-corner { background: transparent; }
-  }
-
-  @media (max-width: 699px) {
-    * { scrollbar-width: none; }
-    ::-webkit-scrollbar { display: none; width: 0; height: 0; }
-  }
+  /* Page scrollbar styles are declared outside .explore-page below. */
 }
 /* 둘러보기 상세 등장·하트 키프레임(.explore-page 블록 밖). */
+/* Apply the publishing scrollbar to the full page, not only the route wrapper. */
+html:has(.explore-page), html:has(.explore-page) * { scrollbar-color: #ff385c transparent; scrollbar-width: thin; }
+@supports selector(::-webkit-scrollbar) {
+  html:has(.explore-page), html:has(.explore-page) * { scrollbar-width: auto; scrollbar-color: auto; }
+  html:has(.explore-page)::-webkit-scrollbar,
+  html:has(.explore-page) *::-webkit-scrollbar { width: 5px; height: 5px; }
+  html:has(.explore-page)::-webkit-scrollbar-track,
+  html:has(.explore-page) *::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
+  html:has(.explore-page)::-webkit-scrollbar-thumb,
+  html:has(.explore-page) *::-webkit-scrollbar-thumb { background: #ff385c; border: 1px solid transparent; border-radius: 999px; }
+  html:has(.explore-page)::-webkit-scrollbar-thumb:hover,
+  html:has(.explore-page) *::-webkit-scrollbar-thumb:hover { background: #e31c5a; }
+  html:has(.explore-page)::-webkit-scrollbar-corner,
+  html:has(.explore-page) *::-webkit-scrollbar-corner { background: transparent; }
+}
+@media (max-width: 699px) {
+  html:has(.explore-page), html:has(.explore-page) * { scrollbar-width: none; }
+  html:has(.explore-page)::-webkit-scrollbar,
+  html:has(.explore-page) *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
 @keyframes explore-content-in{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
 @keyframes detail-heart-pop{0%{transform:scale(.78) rotate(-10deg)}30%{transform:scale(1.18) rotate(8deg)}58%{transform:scale(1.04) rotate(-3deg)}78%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1) rotate(0deg)}}
 @keyframes detail-heart-stroke-out{0%{opacity:1;transform:scale(.9)}100%{opacity:0;transform:scale(1.08)}}
