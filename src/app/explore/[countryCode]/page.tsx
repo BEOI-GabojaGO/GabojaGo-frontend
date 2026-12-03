@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_KR } from "next/font/google";
 import { notFound } from "next/navigation";
 import { CountryExplore } from "@/components/explore/country-explore";
+import { ExplorePageIntro } from "@/components/explore/explore-page-intro";
 import { ExploreHeader } from "@/components/explore/explore-header";
 import { HeroSlides } from "@/components/explore/hero-slides";
 import { SiteFooter } from "@/components/main/footer-nav";
@@ -26,7 +27,8 @@ export default async function CountryExplorePage(props: PageProps<"/explore/[cou
   if (!country) notFound();
 
   return (
-    <div className={`explore-page ${notoSansKr.variable}`}>
+    <div className={`explore-page intro-pending ${notoSansKr.variable}`} style={{ visibility: "hidden" }}>
+      <ExplorePageIntro />
       <ExploreHeader overHero />
       <section className="hero" aria-labelledby="page-title">
         {/* 1111 시안: 사진은 화면에 고정되고 본문이 그 위로 올라온다. */}

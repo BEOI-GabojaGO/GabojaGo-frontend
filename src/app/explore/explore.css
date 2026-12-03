@@ -21,6 +21,12 @@
   font-family: var(--font-noto-kr), sans-serif;
   font-weight: 400;
 
+  &.intro-pending {
+    .site-header, .hero-slides, .hero-shade,
+    .hero-title-group h1, .hero-title-group > p, .hero-content .primary-button,
+    .collection .section-heading, .collection .card, .footer-inner { opacity: 0; }
+  }
+
   * { box-sizing: border-box; }
   h1, h2, h3, p, ul { margin: 0; }
   ul { list-style: none; padding: 0; }
@@ -214,11 +220,25 @@
   .dialog-body { font-size: 14px; line-height: 1.8; }
 
   /* 등장: 로더가 사라질 때(850ms) 히어로 문구, 목록 제목·카드(60ms 간격), 푸터 순서. 카드는 데이터가 온 뒤 그려져 시작 지연 없이 간격만 둔다. */
-  .hero-content { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 1020ms backwards; }
-  .collection .section-heading { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) backwards; }
-  .collection .card { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) calc(var(--i, 0) * 60ms) backwards; }
+  &.intro-revealing .site-header { animation: explore-content-fade 420ms cubic-bezier(.22,1,.36,1) 60ms both; }
+  &.intro-revealing .hero-slides { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) both; }
+  &.intro-revealing .hero-shade { animation: explore-hero-in 900ms cubic-bezier(.22,1,.36,1) both; }
+  &.intro-hero-revealing .hero-photo { transition: none; }
+  &.intro-revealing .hero-title-group h1 { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 180ms both; }
+  &.intro-revealing .hero-title-group > p { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 240ms both; }
+  &.intro-revealing .hero-content .primary-button { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 300ms both; }
+  &.intro-revealing .collection .section-heading { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) var(--intro-heading-delay, 400ms) both; }
+  &.intro-revealing .collection .card { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) calc(var(--intro-card-delay, 460ms) + var(--i, 0) * 60ms) both; }
   .collection .card:nth-child(2) { --i: 1; } .collection .card:nth-child(3) { --i: 2; } .collection .card:nth-child(4) { --i: 3; } .collection .card:nth-child(5) { --i: 4; } .collection .card:nth-child(n+6) { --i: 5; }
-  .footer-inner { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 300ms backwards; }
+  &.intro-revealing .footer-inner { animation: explore-content-in 420ms cubic-bezier(.22,1,.36,1) 1300ms both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.intro-revealing :is(.site-header, .hero-slides, .hero-title-group h1, .hero-title-group > p, .hero-content .primary-button, .collection .section-heading, .collection .card, .footer-inner) {
+      animation-name: explore-content-fade;
+      animation-duration: 180ms;
+      animation-delay: 0ms;
+    }
+  }
 
   /* 태블릿: 푸터 좌우 30. */
   @media (min-width: 700px) and (max-width: 1439px) {
@@ -333,6 +353,8 @@ html:has(.explore-page), html:has(.explore-page) * { scrollbar-color: #ff385c tr
   html:has(.explore-page) *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
 @keyframes explore-content-in{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@keyframes explore-content-fade{from{opacity:0}to{opacity:1}}
+@keyframes explore-hero-in{from{opacity:0}to{opacity:1}}
 @keyframes detail-heart-pop{0%{transform:scale(.78) rotate(-10deg)}30%{transform:scale(1.18) rotate(8deg)}58%{transform:scale(1.04) rotate(-3deg)}78%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1) rotate(0deg)}}
 @keyframes detail-heart-stroke-out{0%{opacity:1;transform:scale(.9)}100%{opacity:0;transform:scale(1.08)}}
 @keyframes detail-heart-fill-in{0%{opacity:0;transform:scale(.72)}55%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}
