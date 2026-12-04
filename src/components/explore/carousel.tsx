@@ -1,13 +1,29 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- 디자인 원본 SVG 아이콘을 그대로 쓴다. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/components/main/main-ui";
 
 /** 둘러보기 디자인의 가로 목록. 화살표 버튼과 목록에 포커스한 뒤 ←/→ 키는 카드 한 장씩, Home/End는 처음·끝으로 간다(1111 시안). */
-export function Carousel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function Carousel({
+  id,
+  title,
+  children,
+  introHeadingDelay = 400,
+  introCardDelay = 460,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+  introHeadingDelay?: number;
+  introCardDelay?: number;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
+  const introStyle = {
+    "--intro-heading-delay": `${introHeadingDelay}ms`,
+    "--intro-card-delay": `${introCardDelay}ms`,
+  } as CSSProperties;
 
   useEffect(() => {
     const element = track.current;
@@ -35,7 +51,7 @@ export function Carousel({ id, title, children }: { id: string; title: string; c
   }
 
   return (
-    <section className="collection" id={id} aria-labelledby={`${id}-title`}>
+    <section className="collection" id={id} aria-labelledby={`${id}-title`} style={introStyle}>
       <div className="section-heading">
         <h2 id={`${id}-title`}>{title}</h2>
         <div className="carousel-controls">

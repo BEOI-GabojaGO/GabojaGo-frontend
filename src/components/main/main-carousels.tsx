@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Img, asset, prefersReducedMotion, useInfoDialog } from "@/components/main/main-ui";
+import { startRouteTransition } from "@/components/route-transition-loader";
 import { COUNTRIES } from "@/lib/explore";
 import { toSearchQuery } from "@/lib/flight-search-params";
 import type { LocationOption } from "@/lib/flight-types";
@@ -56,6 +57,10 @@ function recommendedSearchUrl({ destination: [type, code], nights }: (typeof TRA
 export function MainCarousels() {
   const router = useRouter();
   const { show, dialog } = useInfoDialog();
+  const goToExplore = (href: string) => {
+    startRouteTransition();
+    router.push(href);
+  };
 
   return (
     <>
@@ -117,7 +122,7 @@ export function MainCarousels() {
             type="button"
             key={code}
             aria-label={`${name} 둘러보기`}
-            onClick={() => router.push(`/explore/${code}`)}
+            onClick={() => goToExplore(`/explore/${code}`)}
           >
             <span className="country-card-content">
               <picture>

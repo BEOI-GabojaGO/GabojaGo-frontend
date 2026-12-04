@@ -7,6 +7,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { prefersReducedMotion } from "@/components/main/main-ui";
 import { useHideOnScroll } from "@/components/main/main-scroll";
 import { LoginDialog } from "@/components/main/login-dialog";
+import { startRouteTransition } from "@/components/route-transition-loader";
 
 /** 둘러보기 상세 헤더 동작(1111 시안 script.js syncHeaderTheme·handleMobileHeaderScroll). */
 function useHeroHeader(ref: RefObject<HTMLElement | null>, enabled: boolean) {
@@ -88,10 +89,18 @@ export function ExploreHeader({
     <header ref={ref} className="site-header">
       <nav className="header-inner page-container" aria-label="주 메뉴">
         <div className="brand-group">
-          <button className="back-button" type="button" aria-label="뒤로 가기" onClick={() => router.back()}>
+          <button
+            className="back-button"
+            type="button"
+            aria-label="뒤로 가기"
+            onClick={() => {
+              startRouteTransition();
+              router.back();
+            }}
+          >
             {overHero ? <img src="/explore/back-left.svg" width={20} height={20} alt="" /> : <img src="/explore/back.svg" width={13} height={13} alt="" />}
           </button>
-          <Link className="brand" href="/" aria-label="가보자 GO 메인">
+          <Link className="brand" href="/" aria-label="가보자 GO 메인" onClick={startRouteTransition}>
             가보자 <span>GO</span>
           </Link>
         </div>

@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/main/footer-nav";
 import { LoginDialog } from "@/components/main/login-dialog";
 import { MainCarousels } from "@/components/main/main-carousels";
 import { BenefitList, MainHeader } from "@/components/main/main-scroll";
+import { MainScrollRestoration } from "@/components/main/main-scroll-restoration";
 import { SearchPanel } from "@/components/main/search-panel";
 import { readConditionSearchParams } from "@/lib/flight-search-params.server";
 import "./main.css";
@@ -35,6 +36,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <div className={`main-page auth-ui ${notoSansKr.variable}`}>
+      <MainScrollRestoration />
       <MainHeader>
         <div className="header-inner">
           <a className="brand" href="#home">

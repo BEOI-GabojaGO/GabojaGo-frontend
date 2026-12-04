@@ -17,6 +17,25 @@ body {
   font-family: Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 
+/* 로딩 중에도 둘러보기 상세페이지 뒤로 기본 파란 배경이 비치지 않게 한다. */
+html:has(.explore-page),
+body:has(.explore-page) {
+  background: #fff;
+}
+
+/* 둘러보기 상세페이지는 라우트 CSS가 로드되기 전에도 콘텐츠가 먼저 보이지 않게 한다. */
+.explore-page.intro-pending .site-header,
+.explore-page.intro-pending .hero-slides,
+.explore-page.intro-pending .hero-shade,
+.explore-page.intro-pending .hero-title-group h1,
+.explore-page.intro-pending .hero-title-group > p,
+.explore-page.intro-pending .hero-content .primary-button,
+.explore-page.intro-pending .collection .section-heading,
+.explore-page.intro-pending .collection .card,
+.explore-page.intro-pending .footer-inner {
+  opacity: 0;
+}
+
 button,
 input {
   font: inherit;
