@@ -115,6 +115,7 @@ export function useAiSearch() {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
     dialog.showModal();
+    document.documentElement.classList.add("ai-open");
     document.body.classList.add("ai-open");
     // 열 때 제목 → 닫기 → 대화 → 버튼 순으로 떠오른다(시안 playAiDialogEntry, 520ms).
     dialog.classList.add("is-entering");
@@ -577,6 +578,7 @@ export function useAiSearch() {
         void close();
       }}
       onClose={() => {
+        document.documentElement.classList.remove("ai-open");
         document.body.classList.remove("ai-open");
         ref.current?.querySelector(".ai-dialog-header")?.classList.remove("is-scroll-hidden");
       }}
@@ -593,7 +595,9 @@ export function useAiSearch() {
           {!messages.length && !pending && (
             <div className="ai-answer">
               <strong>AI 답변</strong>
-              <p>여행 조건을 말씀해 주시면 정리해 드릴게요.</p>
+              <div className="ai-answer-text">
+                <p>여행 조건을 말씀해 주시면 정리해 드릴게요.</p>
+              </div>
             </div>
           )}
           {/* 질문 하나와 그 답변을 한 묶음(.ai-turn)으로 그린다. 두 번째 묶음부터 위에 구분선이 생긴다. */}
@@ -614,7 +618,9 @@ export function useAiSearch() {
                     <div className="ai-answer">
                       <strong>AI 답변</strong>
                       {/* reply는 텍스트로만 그린다(HTML 삽입 금지). */}
-                      <p>{message.turn.reply}</p>
+                      <div className="ai-answer-text">
+                        <p>{message.turn.reply}</p>
+                      </div>
                     </div>
                     {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
                     {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}

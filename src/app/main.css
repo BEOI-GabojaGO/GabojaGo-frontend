@@ -1,6 +1,6 @@
 
 /* 메인 디자인(가보자GO-메인-디자인/styles.css) 이식본. 전역 CSS는 라우트 이동 후에도 남으므로 .main-page 아래로 스코프한다. */.main-page{--pink:#ff385c;--ink:#333;--muted:#888;--surface:#f6f6f6;--content:1440px;--page-padding:30px;--section-gap:80px;--card-gap:24px;min-height:100vh;background:#fff;color:var(--ink);font-family:var(--font-noto-kr),sans-serif;font-size:14px;line-height:1.2}
-body.picker-open,body.ai-open{overflow:hidden}
+html.ai-open{background:#666}html.ai-open,body.picker-open,body.ai-open{overflow:hidden}
 
 @keyframes hero-slide{0%{opacity:0}2.88%{opacity:1}15.38%{opacity:1}18.27%{opacity:0}100%{opacity:0}}
 .main-page{
@@ -72,17 +72,24 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 .ai-dialog-content{display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}
 .ai-dialog-content::-webkit-scrollbar{display:none;width:0;height:0}
 .ai-dialog-footer{position:relative;z-index:2;flex:none;padding:5px 0;background:linear-gradient(to bottom,#fff3 0%,#fff9 40%,#fff9 100%)}
-.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 14px;border-radius:24px;background:#f6f6f6;color:#333;font-size:16px;line-height:19px;overflow-wrap:anywhere}
-.ai-chat-log{display:flex;flex-direction:column;gap:16px;margin-top:20px}
-.ai-answer{align-self:flex-start;max-width:80%;font-size:16px;line-height:19px}
-.ai-answer strong{display:inline-block;padding:6px 10px;border-radius:10px;background:#ff385c0f;color:var(--pink);font-size:14px;font-weight:700;line-height:19px}
-.ai-answer p{margin-top:12px}
-.ai-trip-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:60px;row-gap:30px;padding:20px 40px;border-radius:40px;background:#f6f6f6}
+.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 16px;border-radius:24px;background:var(--pink);color:#fff;font-size:16px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:1200px){.ai-user-message{padding-left:18px;padding-right:18px}}
+.ai-chat-log{display:flex;flex-direction:column;gap:0;margin-top:20px}
+.ai-answer{align-self:flex-start;max-width:80%;margin-top:20px;font-size:16px;line-height:1.6}
+.ai-answer>strong{display:inline-block;padding:6px 10px;border-radius:10px;background:#ff385c0f;color:var(--pink);font-size:14px;font-weight:700;line-height:19px}
+.ai-answer-text{display:flex;flex-direction:column;gap:10px;margin-top:20px;min-width:0}
+.ai-answer-text h3,.ai-answer-text h4,.ai-answer-text h5{margin:0;color:#222;font-weight:700;line-height:1.35;letter-spacing:-.02em}
+.ai-answer-text h3{font-size:24px}.ai-answer-text h4{font-size:22px}.ai-answer-text h5{font-size:20px}
+.ai-answer-text p{margin:0;color:#444;line-height:1.65}
+.ai-answer-text ul,.ai-answer-text ol{margin:0;padding-left:22px;color:#444;line-height:1.65}
+.ai-answer-text li{padding-left:2px}.ai-answer-text code{padding:2px 5px;border-radius:5px;background:#f6f6f6;font-size:.9em}.ai-answer-text em{font-style:italic}
+.ai-trip-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:60px;row-gap:30px;margin-top:20px;padding:20px 40px;border-radius:40px;background:#f6f6f6}
+@media(min-width:1200px){.ai-trip-summary{padding-top:32px;padding-bottom:32px}}
 .ai-trip-summary{flex:none}
 .ai-trip-summary>div{min-width:0;display:flex;flex-direction:column;gap:6px}
-.ai-trip-summary .is-flagged span,.ai-trip-summary .is-flagged strong{color:var(--pink)}
+.ai-trip-summary .is-flagged span{color:var(--pink)}.ai-trip-summary .is-flagged strong{color:inherit}
 .ai-trip-summary span{color:#888;font-size:12px;line-height:14px}
-.ai-trip-summary strong{font-size:16px;line-height:19px;font-weight:500;overflow-wrap:anywhere}
+.ai-trip-summary strong{font-size:16px;line-height:19px;font-weight:500;word-break:keep-all;overflow-wrap:break-word}
 
 /* 장소 후보 칩: 시안 없음. 메인 조건 검색의 .origin-chip 모양을 따른다. */.ai-location-picks{display:flex;flex-direction:column;gap:10px;flex:none}
 .ai-location-chips{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:8px}
@@ -110,7 +117,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 .ai-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:20px}
 .ai-dialog-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 20px;border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap}
 .ai-action-icon,.ai-action-label-mobile{display:none}
-.ai-new-chat{border:1px solid #e9e9e9;background:#fff}.ai-new-chat:hover:not(:disabled){background:#f6f6f6}.ai-new-chat:disabled{color:#bbb;cursor:default}
+.ai-new-chat{border:1px solid #e9e9e9;background:#fff}.ai-new-chat .ai-action-icon{display:block}.ai-new-chat:hover:not(:disabled){background:#f6f6f6}.ai-new-chat:disabled{color:#bbb;cursor:default}
 .ai-more-flights{background:var(--pink);color:#fff}.ai-more-flights:hover{background:#e31c5a}
 .ai-followup-form{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:0;padding:10px 10px 10px 14px;border-radius:24px;background:#f6f6f6;transition:background-color .15s,box-shadow .15s}
 .ai-followup-form:hover{background:#fff;box-shadow:inset 0 0 0 1px var(--pink),0 4px 12px #00000012}
@@ -135,11 +142,11 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-user-message{font-size:14px;line-height:1.8}
   .ai-answer{font-size:14px;line-height:1.8}
   .ai-trip-summary strong{font-size:14px;line-height:17px}
-  .ai-flight-card{position:relative;display:block;width:100%;height:176px;min-height:176px;padding:20px;border-color:#eee;border-radius:30px;box-shadow:none}
+  .ai-flight-card{position:relative;display:block;width:100%;height:120px;min-height:120px;padding:20px;border-color:#eee;border-radius:30px;box-shadow:none}
   .ai-flight-card:hover{border-width:1px;border-color:var(--pink);box-shadow:0 4px 12px #0000000f}
   .ai-flight-leg{position:relative;display:block}
-  .ai-airline-logo{position:absolute;top:0;right:70px;width:30px;height:30px}
-  .ai-airline{position:absolute;top:0;right:0;width:60px;min-width:60px}
+  .ai-airline-logo{position:absolute;top:20px;right:90px;width:30px;height:30px}
+  .ai-airline{position:absolute;top:20px;right:20px;width:60px;min-width:60px}
   .ai-airline strong{font-size:14px;line-height:17px}
   .ai-airline small{font-size:10px;line-height:14px}
   .ai-flight-legs{position:absolute;top:20px;right:20px;left:20px;gap:8px}
@@ -166,12 +173,12 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-trip-summary{padding:20px;column-gap:12px;row-gap:16px;border-radius:24px}
   .ai-trip-summary strong{font-size:14px;line-height:17px}
   .ai-flight-list{gap:10px}
-  .ai-flight-card{position:relative;display:block;width:100%;height:182px;min-height:182px;padding:20px;border:1px solid #eee;border-radius:20px;background:#fff;box-shadow:none;overflow:hidden}
+  .ai-flight-card{position:relative;display:block;width:100%;height:110px;min-height:0;padding:20px;border:1px solid #eee;border-radius:20px;background:#fff;box-shadow:none;overflow:hidden}
   .ai-flight-card:active{transform:translate3d(0,1px,0) scale(.985);border-color:#d2d2d2;background:#fafafa;box-shadow:inset 0 2px 5px rgba(0,0,0,.08),0 1px 4px rgba(0,0,0,.035);transition:transform 110ms cubic-bezier(.32,0,.67,0),border-color 110ms ease,box-shadow 110ms ease,background-color 110ms ease}
   .ai-flight-card:hover{border-color:#ccc;box-shadow:0 4px 12px rgba(0,0,0,.035);transform:none}
   .ai-flight-leg{position:relative;display:block}
-  .ai-airline-logo{position:absolute;top:0;right:80px;width:22px;height:22px;border-radius:7px;object-fit:contain}
-  .ai-airline{position:absolute;top:0;right:0;width:72px;min-width:72px}
+  .ai-airline-logo{position:absolute;top:20px;right:100px;width:22px;height:22px;border-radius:7px;object-fit:contain}
+  .ai-airline{position:absolute;top:20px;right:20px;width:72px;min-width:72px}
   .ai-airline strong{display:block;width:72px;overflow:hidden;color:#333;font-size:14px;font-weight:500;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
   .ai-airline small{display:block;width:72px;overflow:hidden;color:#888;font-size:12px;line-height:normal;text-overflow:ellipsis;white-space:nowrap}
   .ai-flight-legs{position:absolute;top:20px;right:20px;left:20px;gap:8px}
@@ -187,11 +194,11 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-flight-price small{margin-left:0;font-size:12px;line-height:normal}
   .ai-flight-heart{position:absolute;right:20px;bottom:20px;width:20px;height:20px}
   .ai-flight-heart img{width:20px;height:20px}
-  .ai-dialog-actions{width:100%;height:auto;min-height:48px;flex:none;gap:10px;row-gap:20px}
+  .ai-dialog-actions{width:100%;height:auto;min-height:48px;flex:none;gap:8px;row-gap:20px}
   .ai-dialog-actions button{height:48px;min-height:48px;gap:4px;padding:14px 20px 14px 16px;border-radius:16px;font-size:14px;line-height:20px;font-weight:500}
   .ai-action-icon{display:block;width:20px;height:20px;flex:0 0 20px}
   .ai-action-label-mobile{display:inline}.ai-action-label-desktop{display:none}
-  .ai-new-chat{width:115px;border-color:#0000000f;color:#333}.ai-new-chat:disabled{color:#bbb}
+  .ai-new-chat{width:auto;min-width:115px;border-color:#0000000f;color:#333}.ai-new-chat:disabled{color:#bbb}
   .ai-more-flights{width:144px}
 }
 @media(max-width:599px){
@@ -445,8 +452,8 @@ footer{position:relative;z-index:3}
 .ai-dialog.is-entering .ai-dialog-content>.ai-chat-log{--ai-entry-delay:105ms}
 .ai-dialog.is-entering .ai-dialog-content>.ai-dialog-actions{--ai-entry-delay:450ms}
 
-/* 새 답변(is-new is-revealing): 답변 → 조건 칸 6개 → 장소 후보 순서로 시차를 두고 나타난다. */.ai-turn.is-revealing>.ai-answer>:is(strong,p),.ai-turn.is-revealing>.ai-trip-summary>div>:is(span,strong),.ai-turn.is-revealing>.ai-location-picks{opacity:0;animation:ai-dialog-content-in 460ms cubic-bezier(.22,1,.36,1) var(--ai-item-delay,0ms) both}
-.ai-turn.is-revealing>.ai-answer>p{--ai-item-delay:110ms}
+/* 새 답변(is-new is-revealing): 답변 → 조건 칸 6개 → 장소 후보 순서로 시차를 두고 나타난다. */.ai-turn.is-revealing>.ai-answer>:is(strong,.ai-answer-text),.ai-turn.is-revealing>.ai-trip-summary>div>:is(span,strong),.ai-turn.is-revealing>.ai-location-picks{opacity:0;animation:ai-dialog-content-in 460ms cubic-bezier(.22,1,.36,1) var(--ai-item-delay,0ms) both}
+.ai-turn.is-revealing>.ai-answer>.ai-answer-text{--ai-item-delay:110ms}
 .ai-turn.is-revealing>.ai-trip-summary>div:nth-child(1)>span{--ai-item-delay:180ms}
 .ai-turn.is-revealing>.ai-trip-summary>div:nth-child(1)>strong{--ai-item-delay:215ms}
 .ai-turn.is-revealing>.ai-trip-summary>div:nth-child(2)>span{--ai-item-delay:250ms}
@@ -478,13 +485,13 @@ footer{position:relative;z-index:3}
   .ai-user-message{line-height:1.8;scroll-margin-top:96px}
   .ai-trip-summary{column-gap:18px}
   .ai-trip-summary strong{line-height:20px}
-  .ai-dialog-actions{gap:10px;row-gap:20px}
+  .ai-dialog-actions{gap:8px;row-gap:20px}
   .ai-missing-conditions{font-size:14px}
   .ai-dialog .toast{bottom:132px;max-width:calc(100% - 40px)}
   .ai-dialog.is-waking::before{display:none}
   .ai-flight-card:hover{transform:none}
   .ai-flight-card:active{transform:translate3d(0,1px,0) scale(.985);border-color:#d2d2d2;background:#fafafa;transition:transform 110ms cubic-bezier(.32,0,.67,0)}
-  .ai-flight-card.is-one-way{height:110px;min-height:110px}
+  .ai-flight-card.is-one-way{height:110px;min-height:0}
   .ai-flight-card.is-one-way .ai-flight-price{font-size:18px}
 }
 @media(max-width:699px) and (prefers-reduced-motion:no-preference){
@@ -500,6 +507,7 @@ footer{position:relative;z-index:3}
   .ai-followup-form textarea{font-size:14px;font-weight:400;line-height:20px;height:20px;min-height:20px;padding:0;max-height:126px}
   .ai-followup-form textarea::placeholder{font-size:14px;font-weight:400;line-height:20px}
 }
+@media(min-width:1200px){.ai-followup-form textarea{font-size:16px}.ai-followup-form textarea::placeholder{font-size:16px}}
 
 /* 1111 시안: 마지막 버튼 아래 스크롤 여유 300px, 하트 누르는 영역(데스크톱 36·태블릿 28·600–699 24·모바일 20). */.ai-dialog-content{padding-bottom:300px}
 @media(max-width:699px){.ai-dialog-content{padding-bottom:300px}}
