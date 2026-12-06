@@ -28,6 +28,136 @@ const MAX_MESSAGE = 1000;
 /** 다이얼로그에는 3장만 보여 준다. "더 많은 항공권 찾기"는 같은 조건으로 조건 검색 화면으로 넘긴다(결정 3.2 (b)). */
 const PAGE = 3;
 
+const AI_INLINE_MARKDOWN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
+
+/** API 답변의 Markdown을 HTML 삽입 없이 React 노드로 렌더링한다. */
+function renderAiInlineMarkdown(value: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const matcher = new RegExp(AI_INLINE_MARKDOWN);
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let tokenIndex = 0;
+
+  while ((match = matcher.exec(value))) {
+    if (match.index > lastIndex) nodes.push(value.slice(lastIndex, match.index));
+
+    const token = match[0];
+    const key = `inline-${tokenIndex++}`;
+    if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(<code key={key}>{token.slice(1, -1)}</code>);
+    } else if (token.startsWith("**") || token.startsWith("__")) {
+      nodes.push(<strong key={key}>{renderAiInlineMarkdown(token.slice(2, -2))}</strong>);
+    } else {
+      nodes.push(<em key={key}>{renderAiInlineMarkdown(token.slice(1, -1))}</em>);
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < value.length) nodes.push(value.slice(lastIndex));
+  return nodes;
+}
+
+/** 퍼블리싱 원본과 같은 제목·문단·목록 계층을 안전하게 구성한다. */
+function answerHeading(turn: Pick<ChatMessageResponse, "intent" | "state" | "missingFields" | "ambiguousFields">) {
+  const fields = new Set([...turn.missingFields, ...turn.ambiguousFields]);
+  const hasAny = (...names: string[]) => names.some((name) => fields.has(name));
+
+  if (fields.has("origin") && fields.has("destination")) return "출발지와 도착지를 알려주세요";
+  if (fields.has("origin")) return "출발지를 알려주세요";
+  if (fields.has("destination")) return "도착지를 알려주세요";
+  if (hasAny("dateMode", "dateRange", "outboundDate", "returnDate", "travelWindowStart", "travelWindowEnd", "nights", "weekendRule")) {
+    return "여행 기간을 확인해 주세요";
+  }
+  if (hasAny("adults", "children", "infantsInSeat", "infantsOnLap")) return "탑승 인원을 알려주세요";
+  if (fields.has("maxBudgetKrw")) return "예산을 알려주세요";
+  if (fields.has("tripType")) return "항공권 유형을 알려주세요";
+  if (turn.intent === "CONFIRM" || turn.state === "AWAITING_CONFIRMATION") return "검색 조건을 확인했어요";
+  if (turn.intent === "FLIGHT_SEARCH" || turn.state === "SEARCHING" || turn.state === "RESULTS") return "항공권 후보를 준비했어요";
+  if (turn.intent === "CANCEL") return "검색을 취소했어요";
+  if (turn.intent === "UNSUPPORTED") return "지원하지 않는 요청이에요";
+  return "여행 조건을 정리했어요";
+}
+
+function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[] {
+  const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const output: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let listType: "ul" | "ol" | null = null;
+  let listItems: string[] = [];
+  let blockIndex = 0;
+
+  if (fallbackHeading && !lines.some((line) => /^(#{1,3})\s+.+$/.test(line.trim()))) {
+    output.push(<h4 key={`heading-${blockIndex++}`}>{renderAiInlineMarkdown(fallbackHeading)}</h4>);
+  }
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const content = paragraph.flatMap((line, index) => [
+      ...(index ? [<br key={`break-${index}`} />] : []),
+      ...renderAiInlineMarkdown(line),
+    ]);
+    output.push(<p key={`paragraph-${blockIndex++}`}>{content}</p>);
+    paragraph = [];
+  };
+
+  const closeList = () => {
+    if (!listType) return;
+    const items = listItems.map((item, index) => <li key={`item-${index}`}>{renderAiInlineMarkdown(item)}</li>);
+    output.push(
+      listType === "ul" ? (
+        <ul key={`list-${blockIndex++}`}>{items}</ul>
+      ) : (
+        <ol key={`list-${blockIndex++}`}>{items}</ol>
+      ),
+    );
+    listType = null;
+    listItems = [];
+  };
+
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushParagraph();
+      closeList();
+      return;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      const content = renderAiInlineMarkdown(heading[2]);
+      const key = `heading-${blockIndex++}`;
+      if (heading[1].length === 1) output.push(<h3 key={key}>{content}</h3>);
+      else if (heading[1].length === 2) output.push(<h4 key={key}>{content}</h4>);
+      else output.push(<h5 key={key}>{content}</h5>);
+      return;
+    }
+
+    const unordered = trimmed.match(/^[-*]\s+(.+)$/);
+    const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    const listMatch = unordered ?? ordered;
+    if (listMatch) {
+      flushParagraph();
+      const nextType = unordered ? "ul" : "ol";
+      if (listType !== nextType) {
+        closeList();
+        listType = nextType;
+      }
+      listItems.push(listMatch[1]);
+      return;
+    }
+
+    flushParagraph();
+    closeList();
+    paragraph.push(trimmed);
+  });
+
+  flushParagraph();
+  closeList();
+  return output.length ? output : [<p key="empty" />];
+}
+
 /** resolutions: 검색할 때의 장소 해석 결과. 목록·요약으로 넘길 때 서버가 확정한 장소를 쓴다. */
 type SearchView = {
   conditions: ChatConditions;
@@ -105,10 +235,13 @@ export function useAiSearch() {
   const [resumed, setResumed] = useState(false);
   /** 방금 도착한 마지막 대화 묶음을 시차를 두고 드러낸다(1105 시안 is-new is-revealing). 다음 메시지를 보낼 때 끈다. */
   const [revealLast, setRevealLast] = useState(false);
+  /** 응답이 도착한 뒤 대기 말풍선 자리의 전환을 끝내고 결과를 보여 주기 전까지 잠시 숨긴다. */
+  const [revealPending, setRevealPending] = useState(false);
   const { notify, toast } = useToast();
   const router = useRouter();
   const headerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const missingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followup = useRef<HTMLTextAreaElement>(null);
 
   function open() {
@@ -165,6 +298,8 @@ export function useAiSearch() {
    */
   async function resetChat() {
     if (resetting || pending || searching) return;
+    clearTimeout(revealTimer.current);
+    setRevealPending(false);
     const id = sessionId.current;
     if (id) {
       setResetting(true);
@@ -219,6 +354,8 @@ export function useAiSearch() {
 
     setQuestion(message);
     setPending(true);
+    clearTimeout(revealTimer.current);
+    setRevealPending(false);
     setRevealLast(false);
     setError("");
     // 만료 뒤 "새 대화 시작"을 누르지 않고 바로 보내도 새 세션으로 이어지므로 만료 표시를 푼다.
@@ -251,7 +388,11 @@ export function useAiSearch() {
       }
       wake();
       setMessages((list) => [...list, { role: "user", text: message }, { role: "ai", turn: result.data }]);
-      setRevealLast(true);
+      setRevealPending(true);
+      revealTimer.current = setTimeout(() => {
+        setRevealPending(false);
+        setRevealLast(true);
+      }, prefersReducedMotion() ? 0 : 300);
       // 여행 대화·지원하지 않는 요청은 조건을 바꾸지 않는다. 빈 모호 항목으로 덮지 않도록 최신 조건 카드·확인 버튼·결과를 그대로 둔다.
       if (changesConditions(result.data)) {
         // conditions는 누적 전체 조건이라 이전 값과 합치지 않고 교체한다. 조건이 바뀌었으니 이전 결과도 지운다.
@@ -596,18 +737,21 @@ export function useAiSearch() {
             <div className="ai-answer">
               <strong>AI 답변</strong>
               <div className="ai-answer-text">
-                <p>여행 조건을 말씀해 주시면 정리해 드릴게요.</p>
+                {renderAiMarkdown("여행 조건을 말씀해 주시면 정리해 드릴게요.", "여행 조건을 알려주세요")}
               </div>
             </div>
           )}
           {/* 질문 하나와 그 답변을 한 묶음(.ai-turn)으로 그린다. 두 번째 묶음부터 위에 구분선이 생긴다. */}
           {turns.map((group, turnIndex) => {
             const live = turnIndex === liveTurn;
+            const latest = turnIndex === turns.length - 1;
+            const isNew = latest && (revealPending || revealLast);
+            const isRevealing = latest && revealLast;
             // 이전 조건 카드 묶음은 그때의 응답으로 안내·버튼 모양을 정한다(누르면 최신 묶음으로 데려간다).
             const card = group.find(({ entry }) => hasCard(entry))?.entry;
             const old = !live && card?.role === "ai" ? card.turn : null;
             return (
-            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${revealLast && turnIndex === turns.length - 1 ? " is-new is-revealing" : ""}`}>
+            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isRevealing ? " is-revealing" : ""}`}>
               {group.map(({ entry: message, index }) =>
                 message.role === "user" ? (
                   <p key={index} className={`ai-user-message${isEmojiOnly(message.text) ? " is-emoji-only" : ""}`}>
@@ -617,9 +761,9 @@ export function useAiSearch() {
                   <Fragment key={index}>
                     <div className="ai-answer">
                       <strong>AI 답변</strong>
-                      {/* reply는 텍스트로만 그린다(HTML 삽입 금지). */}
+                      {/* API 답변은 안전한 React 노드로 Markdown 계층을 렌더링한다. */}
                       <div className="ai-answer-text">
-                        <p>{message.turn.reply}</p>
+                        {renderAiMarkdown(message.turn.reply, answerHeading(message.turn))}
                       </div>
                     </div>
                     {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
