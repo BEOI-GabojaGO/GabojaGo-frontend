@@ -284,6 +284,8 @@ export function useAiSearch() {
   const [revealLast, setRevealLast] = useState(false);
   /** 응답이 도착한 뒤 대기 말풍선 자리의 전환을 끝내고 결과를 보여 주기 전까지 잠시 숨긴다. */
   const [revealPending, setRevealPending] = useState(false);
+  /** 퍼블리싱 원본처럼 글로우가 시작된 직후 최신 답변 턴을 잠시 숨긴다. */
+  const [wakeLast, setWakeLast] = useState(false);
   const { notify, toast } = useToast();
   const router = useRouter();
   const headerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -302,7 +304,10 @@ export function useAiSearch() {
     setTimeout(() => dialog.classList.remove("is-entering"), 520);
   }
 
-  const close = () => closeDialogAnimated(ref.current, 0);
+  const close = () => {
+    setWakeLast(false);
+    return closeDialogAnimated(ref.current, 0);
+  };
 
   /**
    * 답변이 오면 점 말풍선 자리에서 분홍 빛이 번진다(시안 is-waking, 데스크톱만·2초).
@@ -311,7 +316,11 @@ export function useAiSearch() {
   function wake() {
     const dialog = ref.current;
     const bubble = dialog?.querySelector(".ai-thinking")?.getBoundingClientRect();
-    if (!dialog || !bubble || prefersReducedMotion() || matchMedia("(max-width: 699px)").matches) return;
+    if (!dialog || !bubble || prefersReducedMotion() || matchMedia("(max-width: 699px)").matches) {
+      setWakeLast(false);
+      return;
+    }
+    setWakeLast(true);
     const box = dialog.getBoundingClientRect();
     dialog.style.setProperty("--ai-wake-x", `${bubble.left - box.left + bubble.width / 2}px`);
     dialog.style.setProperty("--ai-wake-y", `${bubble.top - box.top + bubble.height / 2}px`);
@@ -347,6 +356,7 @@ export function useAiSearch() {
     if (resetting || pending || searching) return;
     clearTimeout(revealTimer.current);
     setRevealPending(false);
+    setWakeLast(false);
     const id = sessionId.current;
     if (id) {
       setResetting(true);
@@ -403,6 +413,7 @@ export function useAiSearch() {
     setPending(true);
     clearTimeout(revealTimer.current);
     setRevealPending(false);
+    setWakeLast(false);
     setRevealLast(false);
     setError("");
     // 만료 뒤 "새 대화 시작"을 누르지 않고 바로 보내도 새 세션으로 이어지므로 만료 표시를 푼다.
@@ -438,6 +449,7 @@ export function useAiSearch() {
       setRevealPending(true);
       revealTimer.current = setTimeout(() => {
         setRevealPending(false);
+        setWakeLast(false);
         setRevealLast(true);
       }, prefersReducedMotion() ? 0 : 300);
       // 여행 대화·지원하지 않는 요청은 조건을 바꾸지 않는다. 빈 모호 항목으로 덮지 않도록 최신 조건 카드·확인 버튼·결과를 그대로 둔다.
@@ -725,6 +737,14 @@ export function useAiSearch() {
           항공권을 보려면 <strong>{labels.join(" · ")}</strong>를 입력해 주세요.
         </p>
       )}
+      {/* 조건 바꾸기는 아래 입력창으로 한다. 이 버튼은 대화·조건을 모두 비우고 처음부터 시작한다. */}
+      <button className="ai-new-chat" type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
+        <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M11.25 4.167L15.833 8.75M4.167 15.833L5.139 11.944L13.75 3.333C14.21 2.873 14.956 2.873 15.417 3.333L16.667 4.583C17.127 5.044 17.127 5.79 16.667 6.25L8.056 14.861L4.167 15.833Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="ai-action-label-mobile">새 대화</span>
+        <span className="ai-action-label-desktop">새 대화 시작하기</span>
+      </button>
       {(ready || labels.length > 0) && (
         <button className="ai-more-flights ai-search-flights" type="button" aria-disabled={!ready} title={ready ? undefined : "필수 조건을 입력해 주세요."} onClick={() => onSearchClick(live)}>
           <span className="search-glyph" aria-hidden="true" />
@@ -732,15 +752,6 @@ export function useAiSearch() {
           <span className="ai-action-label-desktop">이 조건으로 항공권 찾기</span>
         </button>
       )}
-      {/* 조건 바꾸기는 아래 입력창으로 한다. 이 버튼은 대화·조건을 모두 비우고 처음부터 시작한다. */}
-      <button className="ai-new-chat" type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
-        <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
-          <path d="M3.75 10A6.25 6.25 0 1 0 5.58 5.58" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M3.75 3.333V6.667H7.083" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="ai-action-label-mobile">새 대화</span>
-        <span className="ai-action-label-desktop">새 대화 시작하기</span>
-      </button>
       {live && results && (
         <button className="ai-more-flights" type="button" onClick={() => void openFlightList()}>
           <span className="search-glyph ai-action-label-desktop" aria-hidden="true" />
@@ -794,11 +805,12 @@ export function useAiSearch() {
             const latest = turnIndex === turns.length - 1;
             const isNew = latest && (revealPending || revealLast);
             const isRevealing = latest && revealLast;
+            const isWaking = latest && wakeLast;
             // 이전 조건 카드 묶음은 그때의 응답으로 안내·버튼 모양을 정한다(누르면 최신 묶음으로 데려간다).
             const card = group.find(({ entry }) => hasCard(entry))?.entry;
             const old = !live && card?.role === "ai" ? card.turn : null;
             return (
-            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isRevealing ? " is-revealing" : ""}`}>
+            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isWaking ? " is-waking" : ""}${isRevealing ? " is-revealing" : ""}`}>
               {group.map(({ entry: message, index }) =>
                 message.role === "user" ? (
                   <p key={index} className={`ai-user-message${isEmojiOnly(message.text) ? " is-emoji-only" : ""}`}>

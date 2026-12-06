@@ -167,13 +167,13 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 @media(max-width:699px){
   .ai-dialog{inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;box-shadow:none}
   .ai-dialog::backdrop{background:#fff;backdrop-filter:none}
-  .ai-dialog-header{position:absolute;top:0;right:0;left:0;height:76px;min-height:76px;padding:30px 20px 20px;background:linear-gradient(to bottom,#fff 0%,#fffc 55%,#fff3 100%)}
-  .ai-dialog-content{position:absolute;top:0;right:0;bottom:0;left:0;padding:96px max(20px,calc((100vw - 520px)/2)) 120px;overflow-y:auto}
-  .ai-dialog-footer{position:absolute;right:0;bottom:0;left:0;height:120px;padding:0 max(20px,calc((100vw - 520px)/2));display:flex;align-items:center;background:linear-gradient(to bottom,#fff3 0%,#fff9 40%,#fff 100%)}
+  .ai-dialog-header{position:absolute;top:0;right:0;left:0;height:60px;min-height:60px;padding:18px 20px;background:linear-gradient(to bottom,#fff 0%,#fffc 55%,#fff3 100%)}
+  .ai-dialog-content{position:absolute;top:0;right:0;bottom:0;left:0;padding:80px max(20px,calc((100vw - 520px)/2)) 120px;overflow-y:auto}
+  .ai-dialog-footer{position:absolute;right:0;bottom:0;left:0;height:96px;padding:0 max(30px,calc((100vw - 520px)/2));display:flex;align-items:center;background:linear-gradient(to bottom,#fff3 0%,#fff9 40%,#fff 100%)}
   .ai-followup-form{width:100%}
   .ai-user-message{max-width:80%;margin-top:0;font-size:14px;line-height:1.8}
   .ai-answer{font-size:14px;line-height:1.8}
-  .ai-trip-summary{padding:20px;column-gap:12px;row-gap:16px;border-radius:24px}
+  .ai-trip-summary{padding:20px;column-gap:18px;row-gap:16px;border-radius:24px}
   .ai-trip-summary strong{font-size:14px;line-height:17px}
   .ai-flight-list{gap:10px}
   .ai-flight-card{position:relative;display:block;width:100%;height:110px;min-height:0;padding:20px;border:1px solid #eee;border-radius:20px;background:#fff;box-shadow:none;overflow:hidden}
@@ -197,7 +197,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-flight-price small{margin-left:0;font-size:12px;line-height:normal}
   .ai-flight-heart{position:absolute;right:20px;bottom:20px;width:20px;height:20px}
   .ai-flight-heart img{width:20px;height:20px}
-  .ai-dialog-actions{width:100%;height:auto;min-height:48px;flex:none;gap:8px;row-gap:20px}
+  .ai-dialog-actions{width:100%;height:auto;min-height:48px;flex:none;gap:8px;row-gap:20px;margin-top:20px}
   .ai-dialog-actions button{height:48px;min-height:48px;gap:4px;padding:14px 20px 14px 16px;border-radius:16px;font-size:14px;line-height:20px;font-weight:500}
   .ai-action-icon{display:block;width:20px;height:20px;flex:0 0 20px}
   .ai-action-label-mobile{display:inline}.ai-action-label-desktop{display:none}
@@ -419,8 +419,8 @@ footer{position:relative;z-index:3}
 :is(.login,.send,.condition-submit,.ai-more-flights,.ai-followup-form button):active{background:#c8104f}
 
 /* ---------- 1105 시안: AI 다이얼로그 ---------- *//* 대화 묶음(.ai-turn): 질문 + 답변. 두 번째 묶음부터 구분선(위 여백 36 = 로그 간격 16 + 20). */.ai-chat-log{margin-top:0}
-.ai-turn{display:flex;flex-direction:column;gap:16px;width:100%;min-width:0}
-.ai-turn+.ai-turn{margin-top:20px;padding-top:28px;border-top:1px solid #eee}
+.ai-turn{display:flex;flex-direction:column;width:100%;min-width:0}
+.ai-turn+.ai-turn{margin-top:36px;padding-top:28px;border-top:1px solid #eee}
 .ai-user-message{line-height:30px;scroll-margin-top:76px}
 @media(min-width:700px){.ai-answer,.ai-answer-text{line-height:1.8}}
 
@@ -430,6 +430,7 @@ footer{position:relative;z-index:3}
 .ai-thinking b:nth-child(2){animation-delay:.16s}
 .ai-thinking b:nth-child(3){animation-delay:.32s}
 .ai-turn.is-new:not(.is-revealing)>:is(.ai-answer,.ai-trip-summary,.ai-flight-list,.ai-location-picks,.ai-dialog-actions){opacity:0;pointer-events:none}
+.ai-turn.is-waking>:is(.ai-answer,.ai-trip-summary,.ai-flight-list,.ai-location-picks,.ai-dialog-actions){opacity:0!important;animation:none!important;pointer-events:none}
 
 /* 부족한 조건 안내 + 비활성 검색 버튼. */.ai-dialog-actions{flex-wrap:wrap;row-gap:22px}
 .ai-missing-conditions{flex:0 0 100%;margin:0 0 20px;color:#333;font-size:16px;font-weight:400;line-height:1.8;text-align:left;white-space:pre-line}.ai-missing-conditions strong{font-weight:600}
@@ -439,8 +440,8 @@ footer{position:relative;z-index:3}
 .ai-trip-summary>div.is-missing>span{color:var(--pink);animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
 .ai-trip-summary>div.is-missing>strong{animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
 @media(prefers-reduced-motion:reduce){.ai-trip-summary>div.is-missing>:is(span,strong),.ai-more-flights.is-scroll-target{animation:none}}
-/* 1111 시안: 버튼 줄·항공권이 대화 묶음 안에 붙는다. 묶음 gap(16) + 4 = 시안 위 여백 20. 이모지만 쓴 메시지는 크게. */
-.ai-turn>:is(.ai-flight-list,.ai-dialog-actions){margin-top:4px}
+/* 퍼블리싱 원본처럼 답변·조건·항공권·액션 사이의 위 여백을 각 블록이 직접 관리한다. */
+.ai-turn>:is(.ai-flight-list,.ai-dialog-actions){margin-top:20px}
 .ai-user-message.is-emoji-only{font-size:3em;line-height:1.1;overflow-wrap:normal}
 @media(min-width:700px) and (max-width:1199px){.ai-missing-conditions{font-size:14px}}
 
@@ -456,7 +457,13 @@ footer{position:relative;z-index:3}
 .ai-dialog.is-entering .ai-dialog-content>.ai-chat-log{--ai-entry-delay:105ms}
 .ai-dialog.is-entering .ai-dialog-content>.ai-dialog-actions{--ai-entry-delay:450ms}
 
-/* 새 답변(is-new is-revealing): 답변 → 조건 칸 6개 → 장소 후보 순서로 시차를 두고 나타난다. */.ai-turn.is-revealing>.ai-answer>:is(strong,.ai-answer-text),.ai-turn.is-revealing>.ai-trip-summary>div>:is(span,strong),.ai-turn.is-revealing>.ai-location-picks{opacity:0;animation:ai-dialog-content-in 460ms cubic-bezier(.22,1,.36,1) var(--ai-item-delay,0ms) both}
+/* 새 답변(is-new is-revealing): 답변 → 조건 칸 6개 → 항공권 → 버튼 순서로 원본과 같은 시차를 둔다. */
+.ai-turn.is-new.is-revealing>:is(.ai-answer,.ai-trip-summary,.ai-dialog-actions){opacity:0;animation:ai-dialog-content-in 760ms cubic-bezier(.22,1,.36,1) var(--ai-turn-delay,0ms) both;will-change:opacity,transform}
+.ai-turn.is-new.is-revealing>.ai-answer{--ai-turn-delay:0ms}
+.ai-turn.is-new.is-revealing>.ai-trip-summary{--ai-turn-delay:180ms}
+.ai-turn.is-new.is-revealing>.ai-dialog-actions{--ai-turn-delay:1020ms}
+.ai-turn.is-new.is-revealing>.ai-flight-list{opacity:1;animation:none}
+.ai-turn.is-revealing>.ai-answer>:is(strong,.ai-answer-text),.ai-turn.is-revealing>.ai-trip-summary>div>:is(span,strong),.ai-turn.is-revealing>.ai-location-picks{opacity:0;animation:ai-dialog-content-in 460ms cubic-bezier(.22,1,.36,1) var(--ai-item-delay,0ms) both;will-change:opacity,transform}
 .ai-turn.is-revealing>.ai-answer>.ai-answer-text{--ai-item-delay:110ms}
 .ai-turn.is-revealing>.ai-trip-summary>div:nth-child(1)>span{--ai-item-delay:180ms}
 .ai-turn.is-revealing>.ai-trip-summary>div:nth-child(1)>strong{--ai-item-delay:215ms}
@@ -477,6 +484,7 @@ footer{position:relative;z-index:3}
 @media(prefers-reduced-motion:reduce){
   .ai-thinking,.ai-thinking b{animation:none}
   .ai-dialog.is-entering :is(.ai-dialog-header>*,.ai-dialog-content>*,.ai-dialog-footer>form),.ai-turn.is-revealing *{animation:none!important;opacity:1!important}
+  .ai-turn.is-waking>:is(.ai-answer,.ai-trip-summary,.ai-flight-list,.ai-location-picks,.ai-dialog-actions){opacity:1!important}
   .ai-dialog.is-waking::before{animation:none;opacity:0}
 }
 
@@ -515,8 +523,7 @@ footer{position:relative;z-index:3}
 }
 @media(min-width:1200px){.ai-followup-form textarea{font-size:16px}.ai-followup-form textarea::placeholder{font-size:16px}}
 
-/* 1111 시안: 마지막 버튼 아래 스크롤 여유 300px, 하트 누르는 영역(데스크톱 36·태블릿 28·600–699 24·모바일 20). */.ai-dialog-content{padding-bottom:300px}
-@media(max-width:699px){.ai-dialog-content{padding-bottom:300px}}
+/* 마지막 버튼 아래 여백은 퍼블리싱 원본의 데스크톱 94px·모바일 120px를 반응형 규칙에서 사용한다. */
 .ai-flight-card{grid-template-columns:40px 90px 300px minmax(0,1fr) 36px}
 .ai-flight-heart{display:grid;width:36px;height:36px;padding:0;border-radius:50%;background:transparent;place-items:center}
 .ai-flight-heart:hover{background:#f7f7f7}
