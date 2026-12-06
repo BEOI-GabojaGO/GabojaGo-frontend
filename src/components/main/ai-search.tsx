@@ -28,7 +28,7 @@ const MAX_MESSAGE = 1000;
 /** 다이얼로그에는 3장만 보여 준다. "더 많은 항공권 찾기"는 같은 조건으로 조건 검색 화면으로 넘긴다(결정 3.2 (b)). */
 const PAGE = 3;
 
-const AI_INLINE_MARKDOWN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
+const AI_INLINE_MARKDOWN = /(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
 
 /** API 답변의 Markdown을 HTML 삽입 없이 React 노드로 렌더링한다. */
 function renderAiInlineMarkdown(value: string): ReactNode[] {
@@ -43,7 +43,14 @@ function renderAiInlineMarkdown(value: string): ReactNode[] {
 
     const token = match[0];
     const key = `inline-${tokenIndex++}`;
-    if (token.startsWith("`") && token.endsWith("`")) {
+    const link = token.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link) {
+      nodes.push(
+        <a key={key} href={link[2]} target="_blank" rel="noopener noreferrer">
+          {renderAiInlineMarkdown(link[1])}
+        </a>,
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
       nodes.push(<code key={key}>{token.slice(1, -1)}</code>);
     } else if (token.startsWith("**") || token.startsWith("__")) {
       nodes.push(<strong key={key}>{renderAiInlineMarkdown(token.slice(2, -2))}</strong>);
@@ -84,9 +91,11 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
   let paragraph: string[] = [];
   let listType: "ul" | "ol" | null = null;
   let listItems: string[] = [];
+  let quoteLines: string[] = [];
   let blockIndex = 0;
 
-  if (fallbackHeading && !lines.some((line) => /^(#{1,3})\s+.+$/.test(line.trim()))) {
+  const firstContentLine = lines.find((line) => line.trim())?.trim() ?? "";
+  if (fallbackHeading && !/^(#{1,3})\s+.+$/.test(firstContentLine)) {
     output.push(<h4 key={`heading-${blockIndex++}`}>{renderAiInlineMarkdown(fallbackHeading)}</h4>);
   }
 
@@ -114,11 +123,45 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
     listItems = [];
   };
 
+  const flushQuote = () => {
+    if (!quoteLines.length) return;
+    output.push(<blockquote key={`quote-${blockIndex++}`}>{renderAiMarkdown(quoteLines.join("\n"))}</blockquote>);
+    quoteLines = [];
+  };
+
   lines.forEach((line) => {
     const trimmed = line.trim();
     if (!trimmed) {
       flushParagraph();
       closeList();
+      flushQuote();
+      return;
+    }
+
+    const quote = trimmed.match(/^>\s?(.*)$/);
+    if (quote) {
+      flushParagraph();
+      closeList();
+      quoteLines.push(quote[1]);
+      return;
+    }
+
+    const thematicBreak = /^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed);
+    if (thematicBreak) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      output.push(<hr key={`rule-${blockIndex++}`} />);
+      return;
+    }
+
+    const sectionLabel = trimmed.match(/^([^:：]{2,24})[:：]$/);
+    const emphasizedHeading = trimmed.match(/^\*\*([^*\n]{2,24})\*\*$/);
+    if (sectionLabel || emphasizedHeading) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      output.push(<h5 key={`section-${blockIndex++}`}>{renderAiInlineMarkdown((sectionLabel ?? emphasizedHeading)![1])}</h5>);
       return;
     }
 
@@ -126,6 +169,7 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
     if (heading) {
       flushParagraph();
       closeList();
+      flushQuote();
       const content = renderAiInlineMarkdown(heading[2]);
       const key = `heading-${blockIndex++}`;
       if (heading[1].length === 1) output.push(<h3 key={key}>{content}</h3>);
@@ -142,6 +186,7 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
       const nextType = unordered ? "ul" : "ol";
       if (listType !== nextType) {
         closeList();
+        flushQuote();
         listType = nextType;
       }
       listItems.push(listMatch[1]);
@@ -150,11 +195,13 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
 
     flushParagraph();
     closeList();
+    flushQuote();
     paragraph.push(trimmed);
   });
 
   flushParagraph();
   closeList();
+  flushQuote();
   return output.length ? output : [<p key="empty" />];
 }
 
