@@ -123,6 +123,8 @@ const MBTI_TYPES = ["INTJ", "INTP", "INFJ", "INFP", "ISTJ", "ISTP", "ISFJ", "ISF
 export function SearchPanel({ initialCondition, conditionTab }: { initialCondition?: InitialCondition | null; conditionTab?: boolean }) {
   const [mode, setMode] = useState<Mode>(initialCondition || conditionTab ? "조건" : "AI");
   const [prompt, setPrompt] = useState("");
+  const [promptError, setPromptError] = useState(false);
+  const [promptErrorNonce, setPromptErrorNonce] = useState(0);
   const isMobile = useIsMobile();
   const promptInput = useRef<HTMLTextAreaElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -265,7 +267,13 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   function submitPrompt(event: FormEvent) {
     event.preventDefault();
     const query = prompt.trim();
-    if (!query) return;
+    if (!query) {
+      setPromptError(true);
+      setPromptErrorNonce((nonce) => nonce + 1);
+      promptInput.current?.focus();
+      return;
+    }
+    setPromptError(false);
     // AI 검색은 채팅 API로 연결한다. 사주 검색은 시안에 결과 화면이 없어 안내만 한다(API 미연결).
     if (mode === "AI") ai.ask(query);
     else show("여행 조건을 확인했어요", `“${query}”
@@ -305,7 +313,21 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
       </div>
 
       <div id="search-content" role="tabpanel" aria-labelledby={activeTab.id} hidden={condition || mbti}>
-        <PromptForm value={prompt} onChange={setPrompt} placeholder={placeholder} onSubmit={submitPrompt} inputRef={promptInput} />
+        <PromptForm
+          value={prompt}
+          onChange={(value) => {
+            setPrompt(value);
+            if (value.trim()) setPromptError(false);
+          }}
+          placeholder={placeholder}
+          onSubmit={submitPrompt}
+          inputRef={promptInput}
+          error={promptError}
+          errorNonce={promptErrorNonce}
+        />
+        <p key={promptErrorNonce} id="travel-prompt-error" className={`prompt-error${promptError ? " is-entering" : ""}`} role="alert" hidden={!promptError}>
+          여행 조건을 입력해 주세요.
+        </p>
         <div className="suggestions">
           {SUGGESTIONS.map((text) => (
             <button
@@ -313,6 +335,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
               type="button"
               onClick={() => {
                 setPrompt(text);
+                setPromptError(false);
                 promptInput.current?.focus();
               }}
             >

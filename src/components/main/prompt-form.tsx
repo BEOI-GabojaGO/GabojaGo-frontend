@@ -15,12 +15,16 @@ export function PromptForm({
   placeholder,
   onSubmit,
   inputRef,
+  error,
+  errorNonce,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   onSubmit: (event: FormEvent) => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  error: boolean;
+  errorNonce: number;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
@@ -105,6 +109,17 @@ export function PromptForm({
     };
   }, [resize, syncPlaceholder]);
 
+  useEffect(() => {
+    const element = form.current;
+    if (!element || !error) {
+      element?.classList.remove("is-error");
+      return;
+    }
+    element.classList.remove("is-error");
+    void element.offsetWidth;
+    element.classList.add("is-error");
+  }, [error, errorNonce]);
+
   function onScroll() {
     const input = inputRef.current;
     if (!input || !form.current) return;
@@ -120,7 +135,7 @@ export function PromptForm({
   }
 
   return (
-    <form ref={form} className="prompt-form" onSubmit={onSubmit}>
+    <form ref={form} className="prompt-form" noValidate onSubmit={onSubmit}>
       <Img name="imgSparkleIcon.svg" />
       <label className="sr-only" htmlFor="travel-prompt">여행 조건</label>
       <textarea
@@ -129,7 +144,8 @@ export function PromptForm({
         name="prompt"
         rows={1}
         placeholder={placeholder}
-        required
+        aria-describedby="travel-prompt-error"
+        aria-invalid={error}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onScroll={onScroll}
@@ -144,7 +160,7 @@ export function PromptForm({
           {placeholder}
         </span>
       </span>
-      <button className="send" type="submit" aria-label="여행 검색">
+      <button className="send" type="submit" aria-label="여행 검색" aria-disabled={!value.trim()}>
         <Img name="imgSendIcon.svg" />
       </button>
       <span ref={bar} className="prompt-scrollbar" aria-hidden="true">

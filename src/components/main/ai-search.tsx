@@ -270,6 +270,8 @@ export function useAiSearch() {
   const [question, setQuestion] = useState("");
   const [turn, setTurn] = useState<ChatMessageResponse | null>(null);
   const [draft, setDraft] = useState("");
+  const [followupError, setFollowupError] = useState(false);
+  const [followupErrorNonce, setFollowupErrorNonce] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
@@ -292,6 +294,16 @@ export function useAiSearch() {
   const missingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followup = useRef<HTMLTextAreaElement>(null);
+  const followupForm = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const form = followupForm.current;
+    if (!form) return;
+    form.classList.remove("is-error");
+    if (!followupError) return;
+    void form.offsetWidth;
+    form.classList.add("is-error");
+  }, [followupError, followupErrorNonce]);
 
   function open() {
     const dialog = ref.current;
@@ -652,12 +664,29 @@ export function useAiSearch() {
     const summary = ref.current?.querySelector<HTMLElement>(".ai-turn.is-live .ai-trip-summary");
     if (!summary) return null;
     const cells = [...summary.querySelectorAll<HTMLElement>(":scope > div")];
-    cells.forEach((cell) => cell.classList.remove("is-missing"));
+    cells.forEach((cell) => {
+      cell.classList.remove("is-missing");
+      cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
+        node.style.removeProperty("animation");
+        node.style.removeProperty("transform");
+        node.style.removeProperty("opacity");
+      });
+    });
     // 연달아 눌러도 애니메이션이 다시 돌도록 레이아웃을 한 번 확정한다.
     void summary.offsetWidth;
     cells.filter((cell) => cell.classList.contains("is-flagged")).forEach((cell) => cell.classList.add("is-missing"));
     clearTimeout(missingTimer.current);
-    missingTimer.current = setTimeout(() => cells.forEach((cell) => cell.classList.remove("is-missing")), 5000);
+    missingTimer.current = setTimeout(() => {
+      cells.filter((cell) => cell.classList.contains("is-missing")).forEach((cell) => {
+        cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
+          node.style.setProperty("animation", "none");
+          node.style.setProperty("transform", "none");
+          node.style.setProperty("opacity", "1");
+        });
+        cell.classList.remove("is-missing");
+      });
+      missingTimer.current = undefined;
+    }, 5000);
     return summary;
   }
 
@@ -688,6 +717,14 @@ export function useAiSearch() {
 
   async function submitFollowup(event: FormEvent) {
     event.preventDefault();
+    const query = draft.trim();
+    if (!query) {
+      setFollowupError(true);
+      setFollowupErrorNonce((nonce) => nonce + 1);
+      followup.current?.focus();
+      return;
+    }
+    setFollowupError(false);
     if (await send(draft)) setDraft("");
   }
 
@@ -868,7 +905,7 @@ export function useAiSearch() {
         </div>
       </div>
       <div className="ai-dialog-footer">
-        <form className="ai-followup-form" onSubmit={submitFollowup}>
+        <form ref={followupForm} className="ai-followup-form" onSubmit={submitFollowup} noValidate>
           <Img name="imgSparkleIcon.svg" />
           <label className="sr-only" htmlFor="ai-followup-input">
             여행 조건 추가 입력
@@ -880,17 +917,26 @@ export function useAiSearch() {
             rows={1}
             maxLength={MAX_MESSAGE}
             placeholder="여행 조건을 자유롭게 말씀해 주세요."
+            aria-describedby="ai-followup-error"
+            aria-invalid={followupError}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDraft(value);
+              if (value.trim()) setFollowupError(false);
+            }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey || matchMedia("(max-width: 599px)").matches) return;
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
             }}
           />
-          <button type="submit" aria-label="추가 조건 보내기" disabled={pending}>
+          <button type="submit" aria-label="추가 조건 보내기" aria-disabled={!draft.trim()} disabled={pending}>
             <Img name="imgSendIcon.svg" />
           </button>
+          <p key={followupErrorNonce} id="ai-followup-error" className={`ai-followup-error${followupError ? " is-entering" : ""}`} role="alert" hidden={!followupError}>
+            여행 조건을 입력해 주세요.
+          </p>
         </form>
       </div>
       {searching && <SiteLoader busy label="항공권을 찾는 중" />}
