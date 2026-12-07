@@ -271,6 +271,7 @@ export function useAiSearch() {
   const [turn, setTurn] = useState<ChatMessageResponse | null>(null);
   const [draft, setDraft] = useState("");
   const [followupError, setFollowupError] = useState(false);
+  const [followupErrorLeaving, setFollowupErrorLeaving] = useState(false);
   const [followupErrorNonce, setFollowupErrorNonce] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -293,8 +294,46 @@ export function useAiSearch() {
   const headerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const missingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const followupErrorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const followupErrorExitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followup = useRef<HTMLTextAreaElement>(null);
   const followupForm = useRef<HTMLFormElement>(null);
+
+  function hideFollowupError() {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+    followupErrorTimer.current = undefined;
+    followupErrorExitTimer.current = undefined;
+    setFollowupError(false);
+    if (!followupError) {
+      setFollowupErrorLeaving(false);
+      return;
+    }
+    setFollowupErrorLeaving(true);
+    followupErrorExitTimer.current = setTimeout(() => {
+      setFollowupErrorLeaving(false);
+      followupErrorExitTimer.current = undefined;
+    }, 220);
+  }
+
+  function showFollowupError() {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+    followupErrorTimer.current = undefined;
+    followupErrorExitTimer.current = undefined;
+    setFollowupErrorLeaving(false);
+    setFollowupError(true);
+    setFollowupErrorNonce((nonce) => nonce + 1);
+    followupErrorTimer.current = setTimeout(() => {
+      followupErrorTimer.current = undefined;
+      hideFollowupError();
+    }, 5000);
+  }
+
+  useEffect(() => () => {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+  }, []);
 
   useEffect(() => {
     const form = followupForm.current;
@@ -483,11 +522,31 @@ export function useAiSearch() {
 
   // 퍼블리싱 원본처럼 대기 말풍선이 렌더링되는 즉시 사용자 메시지를 상단 기준에 맞춘다.
   useLayoutEffect(() => {
-    if (!pending) return;
     const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
-    const latestMessage = ref.current?.querySelector<HTMLElement>(".ai-turn.is-thinking .ai-user-message");
     const spacer = ref.current?.querySelector<HTMLElement>(".ai-scroll-spacer");
-    if (!content || !latestMessage || !spacer) return;
+    if (!spacer) return;
+    if (!pending) {
+      if (!content) return;
+      const currentScrollTop = content.scrollTop;
+      spacer.style.removeProperty("height");
+      spacer.style.removeProperty("min-height");
+
+      // 답변 렌더링으로 scrollHeight가 줄어들어도 현재 위치가 밀리지 않도록,
+      // 기본 하단 여백으로 부족한 만큼만 최소 spacer를 다시 확보한다.
+      const contentHeightWithoutSpacer = content.scrollHeight;
+      const requiredSpacerHeight = Math.max(0, currentScrollTop + content.clientHeight - contentHeightWithoutSpacer);
+      if (requiredSpacerHeight > 0) {
+        spacer.style.height = `${requiredSpacerHeight}px`;
+        spacer.style.minHeight = `${requiredSpacerHeight}px`;
+      }
+      requestAnimationFrame(() => {
+        const maxScrollTop = Math.max(0, content.scrollHeight - content.clientHeight);
+        content.scrollTop = Math.min(currentScrollTop, maxScrollTop);
+      });
+      return;
+    }
+    const latestMessage = ref.current?.querySelector<HTMLElement>(".ai-turn.is-thinking .ai-user-message");
+    if (!content || !latestMessage) return;
     const frame = requestAnimationFrame(() => {
       const contentRect = content.getBoundingClientRect();
       const messageRect = latestMessage.getBoundingClientRect();
@@ -750,12 +809,11 @@ export function useAiSearch() {
     event.preventDefault();
     const query = draft.trim();
     if (!query) {
-      setFollowupError(true);
-      setFollowupErrorNonce((nonce) => nonce + 1);
+      showFollowupError();
       followup.current?.focus();
       return;
     }
-    setFollowupError(false);
+    hideFollowupError();
     if (await send(draft)) setDraft("");
   }
 
@@ -955,7 +1013,7 @@ export function useAiSearch() {
             onChange={(event) => {
               const value = event.target.value;
               setDraft(value);
-              if (value.trim()) setFollowupError(false);
+              if (value.trim()) hideFollowupError();
             }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey || matchMedia("(max-width: 599px)").matches) return;
@@ -966,7 +1024,7 @@ export function useAiSearch() {
           <button type="submit" aria-label="추가 조건 보내기" aria-disabled={!draft.trim()} disabled={pending}>
             <Img name="imgSendIcon.svg" />
           </button>
-          <p key={followupErrorNonce} id="ai-followup-error" className={`ai-followup-error${followupError ? " is-entering" : ""}`} role="alert" hidden={!followupError}>
+          <p key={followupErrorNonce} id="ai-followup-error" className={`ai-followup-error${followupError ? " is-entering" : ""}${followupErrorLeaving ? " is-leaving" : ""}`} role="alert" hidden={!followupError && !followupErrorLeaving}>
             여행 조건을 입력해 주세요.
           </p>
         </form>
