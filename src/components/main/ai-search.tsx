@@ -660,7 +660,7 @@ export function useAiSearch() {
   }, [resizeFollowup]);
 
   /** 최신 조건 카드에서 빠졌거나 애매한 칸의 글자를 튀어 오르게 한다(1111 시안 highlightMissingAiSummary, 5초 뒤 해제). */
-  function highlightMissing() {
+  function highlightMissing(labels: string[]) {
     const summary = ref.current?.querySelector<HTMLElement>(".ai-turn.is-live .ai-trip-summary");
     if (!summary) return null;
     const cells = [...summary.querySelectorAll<HTMLElement>(":scope > div")];
@@ -674,7 +674,12 @@ export function useAiSearch() {
     });
     // 연달아 눌러도 애니메이션이 다시 돌도록 레이아웃을 한 번 확정한다.
     void summary.offsetWidth;
-    cells.filter((cell) => cell.classList.contains("is-flagged")).forEach((cell) => cell.classList.add("is-missing"));
+    const needsDate = labels.includes("여행 기간");
+    const needsTripType = labels.includes("왕복 / 편도");
+    const needsRoute = labels.some((label) => ["단일 출발지·도착지", "출발지", "도착지", "목적지"].includes(label));
+    if (needsDate) cells[0]?.classList.add("is-missing");
+    if (needsTripType) cells[2]?.classList.add("is-missing");
+    if (needsRoute) cells[4]?.classList.add("is-missing");
     clearTimeout(missingTimer.current);
     missingTimer.current = setTimeout(() => {
       cells.filter((cell) => cell.classList.contains("is-missing")).forEach((cell) => {
@@ -708,10 +713,10 @@ export function useAiSearch() {
         setTimeout(() => active.classList.remove("is-scroll-target"), 900);
         return;
       }
-      highlightMissing()?.scrollIntoView({ behavior: smooth, block: "center" });
+      highlightMissing(missing)?.scrollIntoView({ behavior: smooth, block: "center" });
       return;
     }
-    highlightMissing();
+    highlightMissing(missing);
     notify(missing.length ? `다음 조건을 입력해 주세요.\n${missing.join(" · ")}` : "필수 조건을 입력해 주세요.");
   }
 

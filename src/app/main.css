@@ -448,9 +448,9 @@ footer{position:relative;z-index:3}
 /* 1111 시안: 비활성 검색 버튼도 누를 수 있다(aria-disabled). 누르면 빠진 칸을 강조하거나 켜진 버튼을 깜빡인다(ai-search.tsx onSearchClick). */
 .ai-more-flights[aria-disabled="true"]{background:#eee;color:#aaa;cursor:pointer;box-shadow:none}.ai-more-flights[aria-disabled="true"]:hover,.ai-more-flights[aria-disabled="true"]:active{background:#e7e7e7;color:#999}
 .ai-more-flights.is-scroll-target{animation:ai-more-flights-target 900ms ease-out both}
-.ai-trip-summary>div.is-missing>span{color:var(--pink);animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
-.ai-trip-summary>div.is-missing>strong{animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
-@media(prefers-reduced-motion:reduce){.ai-trip-summary>div.is-missing>:is(span,strong),.ai-more-flights.is-scroll-target{animation:none}}
+.ai-trip-summary>div.is-missing>span{opacity:1!important;color:var(--pink);animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both!important}
+.ai-trip-summary>div.is-missing>strong{opacity:1!important;color:inherit!important;animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both!important}
+@media(prefers-reduced-motion:reduce){.ai-trip-summary>div.is-missing>span{animation:none!important}.ai-trip-summary>div.is-missing>strong{animation:none!important}.ai-more-flights.is-scroll-target{animation:none}}
 /* 퍼블리싱 원본처럼 답변·조건·항공권·액션 사이의 위 여백을 각 블록이 직접 관리한다. */
 .ai-turn>:is(.ai-flight-list,.ai-dialog-actions){margin-top:20px}
 .ai-user-message.is-emoji-only{font-size:3em;line-height:1.1;overflow-wrap:normal}
