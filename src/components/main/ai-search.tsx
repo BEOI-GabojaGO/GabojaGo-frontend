@@ -263,6 +263,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function useAiSearch() {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPointerStarted = useRef<boolean | null>(null);
   const sessionId = useRef<string | null>(null);
   /** 이 탭에서 주고받은 대화. 서버는 이력을 돌려주지 않아 화면에만 쌓는다. */
   const [messages, setMessages] = useState<ChatEntry[]>([]);
@@ -274,6 +275,7 @@ export function useAiSearch() {
   const [followupErrorLeaving, setFollowupErrorLeaving] = useState(false);
   const [followupErrorNonce, setFollowupErrorNonce] = useState(0);
   const [pending, setPending] = useState(false);
+  const [settleScrollSpace, setSettleScrollSpace] = useState(0);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState<SearchView | null>(null);
@@ -296,6 +298,8 @@ export function useAiSearch() {
   const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followupErrorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followupErrorExitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingScrollTarget = useRef<number | null>(null);
+  const answerArrivalScrollTop = useRef<number | null>(null);
   const followup = useRef<HTMLTextAreaElement>(null);
   const followupForm = useRef<HTMLFormElement>(null);
 
@@ -495,6 +499,8 @@ export function useAiSearch() {
         failed(result);
         return false;
       }
+      const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+      answerArrivalScrollTop.current = content?.scrollTop ?? null;
       wake();
       setMessages((list) => [...list, { role: "user", text: message }, { role: "ai", turn: result.data }]);
       setRevealPending(true);
@@ -527,7 +533,14 @@ export function useAiSearch() {
     if (!spacer) return;
     if (!pending) {
       if (!content) return;
-      const currentScrollTop = content.scrollTop;
+      pendingScrollTarget.current = null;
+      // 서버 답변이 막 렌더된 프레임에는 spacer를 건드리지 않아 위치 변화를 막는다.
+      if (answerArrivalScrollTop.current !== null) {
+        answerArrivalScrollTop.current = null;
+        return;
+      }
+      const currentScrollTop = answerArrivalScrollTop.current ?? content.scrollTop;
+      answerArrivalScrollTop.current = null;
       spacer.style.removeProperty("height");
       spacer.style.removeProperty("min-height");
 
@@ -539,28 +552,60 @@ export function useAiSearch() {
         spacer.style.height = `${requiredSpacerHeight}px`;
         spacer.style.minHeight = `${requiredSpacerHeight}px`;
       }
-      requestAnimationFrame(() => {
-        const maxScrollTop = Math.max(0, content.scrollHeight - content.clientHeight);
-        content.scrollTop = Math.min(currentScrollTop, maxScrollTop);
-      });
+      // 답변 DOM이 반영되는 같은 레이아웃 단계에서 위치를 복원해 다음 페인트 전에 점프를 막는다.
+      content.scrollTop = currentScrollTop;
       return;
     }
     const latestMessage = ref.current?.querySelector<HTMLElement>(".ai-turn.is-thinking .ai-user-message");
     if (!content || !latestMessage) return;
-    const frame = requestAnimationFrame(() => {
-      const contentRect = content.getBoundingClientRect();
-      const messageRect = latestMessage.getBoundingClientRect();
-      const topOffset = matchMedia("(max-width: 699px)").matches ? 96 : 76;
-      const targetTop = Math.max(0, content.scrollTop + messageRect.top - contentRect.top - topOffset);
-      const contentHeightWithoutSpacer = content.scrollHeight - spacer.offsetHeight;
-      const requiredSpacerHeight = Math.max(0, targetTop + content.clientHeight + 24 - contentHeightWithoutSpacer);
+    const contentRect = content.getBoundingClientRect();
+    const messageRect = latestMessage.getBoundingClientRect();
+    const topOffset = matchMedia("(max-width: 699px)").matches ? 96 : 76;
+    const targetTop = Math.max(0, content.scrollTop + messageRect.top - contentRect.top - topOffset);
+    const contentHeightWithoutSpacer = content.scrollHeight - spacer.offsetHeight;
+    const requiredSpacerHeight = Math.max(0, targetTop + content.clientHeight + 24 - contentHeightWithoutSpacer);
+    const startTop = Math.max(0, content.scrollTop + messageRect.bottom - contentRect.bottom);
 
-      // 짧은 대화에서도 말풍선을 상단까지 올릴 수 있도록 실제 대화 목록의 높이를 확보한다.
+    // 먼저 새 말풍선이 입력창 위쪽에 보이도록 대화 영역을 하단에 둔다.
+    spacer.style.height = `${requiredSpacerHeight}px`;
+    spacer.style.minHeight = `${requiredSpacerHeight}px`;
+    content.scrollTop = startTop;
+    pendingScrollTarget.current = targetTop;
+  }, [pending]);
+
+  // 새 답변의 순차 등장 모션이 끝난 뒤에만 spacer를 현재 위치를 수용하는 크기로 정리한다.
+  useEffect(() => {
+    if (pending || !messages.length) return;
+    const timer = setTimeout(() => setSettleScrollSpace((value) => value + 1), 1700);
+    return () => clearTimeout(timer);
+  }, [messages.length, pending]);
+
+  useLayoutEffect(() => {
+    if (!settleScrollSpace) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const spacer = ref.current?.querySelector<HTMLElement>(".ai-scroll-spacer");
+    if (!content || !spacer) return;
+    const currentScrollTop = content.scrollTop;
+    spacer.style.removeProperty("height");
+    spacer.style.removeProperty("min-height");
+    const requiredSpacerHeight = Math.max(0, currentScrollTop + content.clientHeight - content.scrollHeight);
+    if (requiredSpacerHeight > 0) {
       spacer.style.height = `${requiredSpacerHeight}px`;
       spacer.style.minHeight = `${requiredSpacerHeight}px`;
-      requestAnimationFrame(() => {
-        content.scrollTo({ top: targetTop, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-      });
+    }
+    content.scrollTop = currentScrollTop;
+  }, [settleScrollSpace]);
+
+  // 첫 페인트 이후에만 상단 이동을 시작해 퍼블리싱처럼 하단에서 올라오는 장면을 보여 준다.
+  useEffect(() => {
+    if (!pending) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const targetTop = pendingScrollTarget.current;
+    if (!content || targetTop === null) return;
+    const frame = requestAnimationFrame(() => {
+      if (pendingScrollTarget.current !== targetTop) return;
+      content.scrollTo({ top: targetTop, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      pendingScrollTarget.current = null;
     });
     return () => cancelAnimationFrame(frame);
   }, [pending]);
@@ -898,6 +943,16 @@ export function useAiSearch() {
       ref={ref}
       className="ai-dialog"
       aria-labelledby="ai-dialog-title"
+      onPointerDownCapture={(event) => {
+        const dialog = event.currentTarget;
+        const bounds = dialog.getBoundingClientRect();
+        backdropPointerStarted.current = event.target === dialog && (
+          event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom
+        );
+      }}
+      onPointerCancel={() => {
+        backdropPointerStarted.current = null;
+      }}
       onCancel={(event) => {
         event.preventDefault();
         void close();
@@ -908,7 +963,9 @@ export function useAiSearch() {
         ref.current?.querySelector(".ai-dialog-header")?.classList.remove("is-scroll-hidden");
       }}
       onClick={(event) => {
-        if (isBackdropClick(event) && !matchMedia("(max-width: 599px)").matches) void close();
+        const startedOnBackdrop = backdropPointerStarted.current;
+        backdropPointerStarted.current = null;
+        if (isBackdropClick(event) && startedOnBackdrop !== false && !matchMedia("(max-width: 599px)").matches) void close();
       }}
     >
       <div className="ai-dialog-header">
@@ -951,12 +1008,12 @@ export function useAiSearch() {
                         {renderAiMarkdown(message.turn.reply, answerHeading(message.turn))}
                       </div>
                     </div>
-                    {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
-                    {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}
                     {/* 장소 후보는 지금 고를 수 있는 마지막 카드에만 보여 준다. */}
                     {index === lastCard && turn && (
                       <LocationChips resolutions={turn.locationResolutions} disabled={pending} onPick={(text) => void send(text)} />
                     )}
+                    {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
+                    {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}
                   </Fragment>
                 ),
               )}
