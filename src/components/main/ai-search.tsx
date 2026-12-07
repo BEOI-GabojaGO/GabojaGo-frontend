@@ -249,7 +249,7 @@ const SEARCH_FAILURES: Record<string, string> = {
   CHAT_SEARCH_BUSY: "검색 요청이 많아요. 잠시 후 다시 눌러 주세요.",
   // 상태 GET의 FAILED 사유: 서버 재시작으로 중단. 조건은 남아 있어 같은 버튼으로 다시 검색할 수 있다.
   CHAT_SEARCH_INTERRUPTED: "서버가 다시 시작돼 검색이 중단됐어요. 다시 검색해 주세요.",
-  AI_SERVICE_FAILED: "AI가 조건을 해석하지 못했어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
+  AI_SERVICE_FAILED: "AI가 조건을 해석하지 못했어요.\n입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
   AI_SERVICE_TIMEOUT: "AI 응답이 늦어지고 있어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
   // AI 호출 한도(429, 백엔드 PR #20부터 502 대신 이 코드로 온다).
   AI_RATE_LIMITED: "AI 요청이 잠시 많아요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
@@ -481,11 +481,37 @@ export function useAiSearch() {
     }
   }
 
-  // 새 메시지·대기·결과가 생기면 대화 맨 아래를 보여 준다.
+  // 퍼블리싱 원본처럼 대기 말풍선이 렌더링되는 즉시 사용자 메시지를 상단 기준에 맞춘다.
+  useLayoutEffect(() => {
+    if (!pending) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const latestMessage = ref.current?.querySelector<HTMLElement>(".ai-turn.is-thinking .ai-user-message");
+    const spacer = ref.current?.querySelector<HTMLElement>(".ai-scroll-spacer");
+    if (!content || !latestMessage || !spacer) return;
+    const frame = requestAnimationFrame(() => {
+      const contentRect = content.getBoundingClientRect();
+      const messageRect = latestMessage.getBoundingClientRect();
+      const topOffset = matchMedia("(max-width: 699px)").matches ? 96 : 76;
+      const targetTop = Math.max(0, content.scrollTop + messageRect.top - contentRect.top - topOffset);
+      const contentHeightWithoutSpacer = content.scrollHeight - spacer.offsetHeight;
+      const requiredSpacerHeight = Math.max(0, targetTop + content.clientHeight + 24 - contentHeightWithoutSpacer);
+
+      // 짧은 대화에서도 말풍선을 상단까지 올릴 수 있도록 실제 대화 목록의 높이를 확보한다.
+      spacer.style.height = `${requiredSpacerHeight}px`;
+      spacer.style.minHeight = `${requiredSpacerHeight}px`;
+      requestAnimationFrame(() => {
+        content.scrollTo({ top: targetTop, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pending]);
+
+  // 검색 결과가 추가되는 경우에는 결과 목록이 보이도록 기존처럼 대화 하단을 보여 준다.
   useEffect(() => {
-    const content = ref.current?.querySelector(".ai-dialog-content");
-    content?.scrollTo({ top: content.scrollHeight, behavior: "smooth" });
-  }, [messages.length, pending, search]);
+    if (!search) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    content?.scrollTo({ top: content.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [search]);
 
   /** 확인 버튼: 마지막 응답의 서버 conditionVersion으로 승인한 뒤 검색 POST를 한 번만 보낸다(SerpApi). */
   async function searchFlights() {
@@ -895,7 +921,7 @@ export function useAiSearch() {
             </div>
           )}
           {resumed && !pending && (
-            <p className="ai-resume-note">새로고침 전 대화에 이어서 답했어요. 지난 메시지는 다시 표시되지 않아요.</p>
+            <p className="ai-resume-note">{"새로고침 전 대화에 이어서 답했어요.\n지난 메시지는 다시 표시되지 않아요."}</p>
           )}
           {error && (
             <p className="ai-error" role="alert">
@@ -907,6 +933,7 @@ export function useAiSearch() {
               )}
             </p>
           )}
+          <div className="ai-scroll-spacer" aria-hidden="true" />
         </div>
       </div>
       <div className="ai-dialog-footer">

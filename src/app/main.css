@@ -71,7 +71,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 .ai-dialog-content{display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;padding-bottom:8px}
 .ai-dialog-content::-webkit-scrollbar{display:none;width:0;height:0}
 .ai-dialog-footer{position:relative;z-index:2;flex:none;padding:5px 0;background:linear-gradient(to bottom,#fff3 0%,#fff9 40%,#fff9 100%)}
-.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 16px;border-radius:24px;background:var(--pink);color:#fff;font-size:16px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 16px;border-radius:24px 10px 24px 24px;background:var(--pink);color:#fff;font-size:16px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:1200px){.ai-user-message{padding-left:18px;padding-right:18px}}
 .ai-chat-log{display:flex;flex-direction:column;gap:0;margin-top:20px}
 .ai-answer{align-self:stretch;width:100%;max-width:none;margin-top:20px;font-size:16px;line-height:1.6}
@@ -217,10 +217,15 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-airline{width:42px;min-width:42px}.ai-airline-logo{right:70px}
 }
 
+/* 퍼블리싱 원본처럼 마지막 사용자 메시지를 위에 고정해도 답변 아래로 더 스크롤할 수 있게 여유를 둔다. */
+@media(min-width:700px){.ai-dialog-content{padding-bottom:300px}}
+@media(max-width:699px){.ai-dialog-content{padding-bottom:300px}}
+
 /* API 연동 상태 문구(시안 없음) */.ai-pending{color:#888}
-.ai-error{color:var(--pink);font-size:13px;line-height:1.5}
+.ai-error{margin-top:20px;color:var(--pink);font-size:13px;line-height:1.5;white-space:pre-line}
 .ai-result-notice{color:#666;font-size:14px;line-height:1.6}
-.ai-resume-note{color:#888;font-size:12px;line-height:1.5}
+.ai-resume-note{margin-top:20px;color:#888;font-size:13px;line-height:1.5;white-space:pre-line}
+.ai-scroll-spacer{flex:none;height:0;min-height:0;pointer-events:none}
 .ai-restart{margin-left:8px;color:var(--pink);font-weight:600;text-decoration:underline}
 
 /* API 항공사 로고는 비율이 제각각이라 칸 안에 맞춘다. */img.ai-airline-logo{object-fit:contain}
