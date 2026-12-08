@@ -28,6 +28,183 @@ const MAX_MESSAGE = 1000;
 /** 다이얼로그에는 3장만 보여 준다. "더 많은 항공권 찾기"는 같은 조건으로 조건 검색 화면으로 넘긴다(결정 3.2 (b)). */
 const PAGE = 3;
 
+const AI_INLINE_MARKDOWN = /(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
+
+/** API 답변의 Markdown을 HTML 삽입 없이 React 노드로 렌더링한다. */
+function renderAiInlineMarkdown(value: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const matcher = new RegExp(AI_INLINE_MARKDOWN);
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let tokenIndex = 0;
+
+  while ((match = matcher.exec(value))) {
+    if (match.index > lastIndex) nodes.push(value.slice(lastIndex, match.index));
+
+    const token = match[0];
+    const key = `inline-${tokenIndex++}`;
+    const link = token.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link) {
+      nodes.push(
+        <a key={key} href={link[2]} target="_blank" rel="noopener noreferrer">
+          {renderAiInlineMarkdown(link[1])}
+        </a>,
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(<code key={key}>{token.slice(1, -1)}</code>);
+    } else if (token.startsWith("**") || token.startsWith("__")) {
+      nodes.push(<strong key={key}>{renderAiInlineMarkdown(token.slice(2, -2))}</strong>);
+    } else {
+      nodes.push(<em key={key}>{renderAiInlineMarkdown(token.slice(1, -1))}</em>);
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < value.length) nodes.push(value.slice(lastIndex));
+  return nodes;
+}
+
+/** 퍼블리싱 원본과 같은 제목·문단·목록 계층을 안전하게 구성한다. */
+function answerHeading(turn: Pick<ChatMessageResponse, "intent" | "state" | "missingFields" | "ambiguousFields">) {
+  const fields = new Set([...turn.missingFields, ...turn.ambiguousFields]);
+  const hasAny = (...names: string[]) => names.some((name) => fields.has(name));
+
+  if (fields.has("origin") && fields.has("destination")) return "출발지와 도착지를 알려주세요";
+  if (fields.has("origin")) return "출발지를 알려주세요";
+  if (fields.has("destination")) return "도착지를 알려주세요";
+  if (hasAny("dateMode", "dateRange", "outboundDate", "returnDate", "travelWindowStart", "travelWindowEnd", "nights", "weekendRule")) {
+    return "여행 기간을 확인해 주세요";
+  }
+  if (hasAny("adults", "children", "infantsInSeat", "infantsOnLap")) return "탑승 인원을 알려주세요";
+  if (fields.has("maxBudgetKrw")) return "예산을 알려주세요";
+  if (fields.has("tripType")) return "항공권 유형을 알려주세요";
+  if (turn.intent === "CONFIRM" || turn.state === "AWAITING_CONFIRMATION") return "검색 조건을 확인했어요";
+  if (turn.intent === "FLIGHT_SEARCH" || turn.state === "SEARCHING" || turn.state === "RESULTS") return "항공권 후보를 준비했어요";
+  if (turn.intent === "CANCEL") return "검색을 취소했어요";
+  if (turn.intent === "UNSUPPORTED") return "지원하지 않는 요청이에요";
+  return "여행 조건을 정리했어요";
+}
+
+function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[] {
+  const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const output: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let listType: "ul" | "ol" | null = null;
+  let listItems: string[] = [];
+  let quoteLines: string[] = [];
+  let blockIndex = 0;
+
+  const firstContentLine = lines.find((line) => line.trim())?.trim() ?? "";
+  if (fallbackHeading && !/^(#{1,3})\s+.+$/.test(firstContentLine)) {
+    output.push(<h4 key={`heading-${blockIndex++}`}>{renderAiInlineMarkdown(fallbackHeading)}</h4>);
+  }
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const content = paragraph.flatMap((line, index) => [
+      ...(index ? [<br key={`break-${index}`} />] : []),
+      ...renderAiInlineMarkdown(line),
+    ]);
+    output.push(<p key={`paragraph-${blockIndex++}`}>{content}</p>);
+    paragraph = [];
+  };
+
+  const closeList = () => {
+    if (!listType) return;
+    const items = listItems.map((item, index) => <li key={`item-${index}`}>{renderAiInlineMarkdown(item)}</li>);
+    output.push(
+      listType === "ul" ? (
+        <ul key={`list-${blockIndex++}`}>{items}</ul>
+      ) : (
+        <ol key={`list-${blockIndex++}`}>{items}</ol>
+      ),
+    );
+    listType = null;
+    listItems = [];
+  };
+
+  const flushQuote = () => {
+    if (!quoteLines.length) return;
+    output.push(<blockquote key={`quote-${blockIndex++}`}>{renderAiMarkdown(quoteLines.join("\n"))}</blockquote>);
+    quoteLines = [];
+  };
+
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      return;
+    }
+
+    const quote = trimmed.match(/^>\s?(.*)$/);
+    if (quote) {
+      flushParagraph();
+      closeList();
+      quoteLines.push(quote[1]);
+      return;
+    }
+
+    const thematicBreak = /^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed);
+    if (thematicBreak) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      output.push(<hr key={`rule-${blockIndex++}`} />);
+      return;
+    }
+
+    const sectionLabel = trimmed.match(/^([^:：]{2,24})[:：]$/);
+    const emphasizedHeading = trimmed.match(/^\*\*([^*\n]{2,24})\*\*$/);
+    if (sectionLabel || emphasizedHeading) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      output.push(<h5 key={`section-${blockIndex++}`}>{renderAiInlineMarkdown((sectionLabel ?? emphasizedHeading)![1])}</h5>);
+      return;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      flushQuote();
+      const content = renderAiInlineMarkdown(heading[2]);
+      const key = `heading-${blockIndex++}`;
+      if (heading[1].length === 1) output.push(<h3 key={key}>{content}</h3>);
+      else if (heading[1].length === 2) output.push(<h4 key={key}>{content}</h4>);
+      else output.push(<h5 key={key}>{content}</h5>);
+      return;
+    }
+
+    const unordered = trimmed.match(/^[-*]\s+(.+)$/);
+    const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    const listMatch = unordered ?? ordered;
+    if (listMatch) {
+      flushParagraph();
+      const nextType = unordered ? "ul" : "ol";
+      if (listType !== nextType) {
+        closeList();
+        flushQuote();
+        listType = nextType;
+      }
+      listItems.push(listMatch[1]);
+      return;
+    }
+
+    flushParagraph();
+    closeList();
+    flushQuote();
+    paragraph.push(trimmed);
+  });
+
+  flushParagraph();
+  closeList();
+  flushQuote();
+  return output.length ? output : [<p key="empty" />];
+}
+
 /** resolutions: 검색할 때의 장소 해석 결과. 목록·요약으로 넘길 때 서버가 확정한 장소를 쓴다. */
 type SearchView = {
   conditions: ChatConditions;
@@ -72,7 +249,7 @@ const SEARCH_FAILURES: Record<string, string> = {
   CHAT_SEARCH_BUSY: "검색 요청이 많아요. 잠시 후 다시 눌러 주세요.",
   // 상태 GET의 FAILED 사유: 서버 재시작으로 중단. 조건은 남아 있어 같은 버튼으로 다시 검색할 수 있다.
   CHAT_SEARCH_INTERRUPTED: "서버가 다시 시작돼 검색이 중단됐어요. 다시 검색해 주세요.",
-  AI_SERVICE_FAILED: "AI가 조건을 해석하지 못했어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
+  AI_SERVICE_FAILED: "AI가 조건을 해석하지 못했어요.\n입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
   AI_SERVICE_TIMEOUT: "AI 응답이 늦어지고 있어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
   // AI 호출 한도(429, 백엔드 PR #20부터 502 대신 이 코드로 온다).
   AI_RATE_LIMITED: "AI 요청이 잠시 많아요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
@@ -86,6 +263,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function useAiSearch() {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPointerStarted = useRef<boolean | null>(null);
   const sessionId = useRef<string | null>(null);
   /** 이 탭에서 주고받은 대화. 서버는 이력을 돌려주지 않아 화면에만 쌓는다. */
   const [messages, setMessages] = useState<ChatEntry[]>([]);
@@ -93,7 +271,11 @@ export function useAiSearch() {
   const [question, setQuestion] = useState("");
   const [turn, setTurn] = useState<ChatMessageResponse | null>(null);
   const [draft, setDraft] = useState("");
+  const [followupError, setFollowupError] = useState(false);
+  const [followupErrorLeaving, setFollowupErrorLeaving] = useState(false);
+  const [followupErrorNonce, setFollowupErrorNonce] = useState(0);
   const [pending, setPending] = useState(false);
+  const [settleScrollSpace, setSettleScrollSpace] = useState(0);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState<SearchView | null>(null);
@@ -105,23 +287,82 @@ export function useAiSearch() {
   const [resumed, setResumed] = useState(false);
   /** 방금 도착한 마지막 대화 묶음을 시차를 두고 드러낸다(1105 시안 is-new is-revealing). 다음 메시지를 보낼 때 끈다. */
   const [revealLast, setRevealLast] = useState(false);
+  /** 응답이 도착한 뒤 대기 말풍선 자리의 전환을 끝내고 결과를 보여 주기 전까지 잠시 숨긴다. */
+  const [revealPending, setRevealPending] = useState(false);
+  /** 퍼블리싱 원본처럼 글로우가 시작된 직후 최신 답변 턴을 잠시 숨긴다. */
+  const [wakeLast, setWakeLast] = useState(false);
   const { notify, toast } = useToast();
   const router = useRouter();
   const headerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const missingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const followupErrorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const followupErrorExitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingScrollTarget = useRef<number | null>(null);
+  const answerArrivalScrollTop = useRef<number | null>(null);
   const followup = useRef<HTMLTextAreaElement>(null);
+  const followupForm = useRef<HTMLFormElement>(null);
+
+  function hideFollowupError() {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+    followupErrorTimer.current = undefined;
+    followupErrorExitTimer.current = undefined;
+    setFollowupError(false);
+    if (!followupError) {
+      setFollowupErrorLeaving(false);
+      return;
+    }
+    setFollowupErrorLeaving(true);
+    followupErrorExitTimer.current = setTimeout(() => {
+      setFollowupErrorLeaving(false);
+      followupErrorExitTimer.current = undefined;
+    }, 220);
+  }
+
+  function showFollowupError() {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+    followupErrorTimer.current = undefined;
+    followupErrorExitTimer.current = undefined;
+    setFollowupErrorLeaving(false);
+    setFollowupError(true);
+    setFollowupErrorNonce((nonce) => nonce + 1);
+    followupErrorTimer.current = setTimeout(() => {
+      followupErrorTimer.current = undefined;
+      hideFollowupError();
+    }, 5000);
+  }
+
+  useEffect(() => () => {
+    clearTimeout(followupErrorTimer.current);
+    clearTimeout(followupErrorExitTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const form = followupForm.current;
+    if (!form) return;
+    form.classList.remove("is-error");
+    if (!followupError) return;
+    void form.offsetWidth;
+    form.classList.add("is-error");
+  }, [followupError, followupErrorNonce]);
 
   function open() {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
     dialog.showModal();
+    document.documentElement.classList.add("ai-open");
     document.body.classList.add("ai-open");
     // 열 때 제목 → 닫기 → 대화 → 버튼 순으로 떠오른다(시안 playAiDialogEntry, 520ms).
     dialog.classList.add("is-entering");
     setTimeout(() => dialog.classList.remove("is-entering"), 520);
   }
 
-  const close = () => closeDialogAnimated(ref.current, 0);
+  const close = () => {
+    setWakeLast(false);
+    return closeDialogAnimated(ref.current, 0);
+  };
 
   /**
    * 답변이 오면 점 말풍선 자리에서 분홍 빛이 번진다(시안 is-waking, 데스크톱만·2초).
@@ -130,7 +371,11 @@ export function useAiSearch() {
   function wake() {
     const dialog = ref.current;
     const bubble = dialog?.querySelector(".ai-thinking")?.getBoundingClientRect();
-    if (!dialog || !bubble || prefersReducedMotion() || matchMedia("(max-width: 699px)").matches) return;
+    if (!dialog || !bubble || prefersReducedMotion() || matchMedia("(max-width: 699px)").matches) {
+      setWakeLast(false);
+      return;
+    }
+    setWakeLast(true);
     const box = dialog.getBoundingClientRect();
     dialog.style.setProperty("--ai-wake-x", `${bubble.left - box.left + bubble.width / 2}px`);
     dialog.style.setProperty("--ai-wake-y", `${bubble.top - box.top + bubble.height / 2}px`);
@@ -164,6 +409,9 @@ export function useAiSearch() {
    */
   async function resetChat() {
     if (resetting || pending || searching) return;
+    clearTimeout(revealTimer.current);
+    setRevealPending(false);
+    setWakeLast(false);
     const id = sessionId.current;
     if (id) {
       setResetting(true);
@@ -218,6 +466,9 @@ export function useAiSearch() {
 
     setQuestion(message);
     setPending(true);
+    clearTimeout(revealTimer.current);
+    setRevealPending(false);
+    setWakeLast(false);
     setRevealLast(false);
     setError("");
     // 만료 뒤 "새 대화 시작"을 누르지 않고 바로 보내도 새 세션으로 이어지므로 만료 표시를 푼다.
@@ -248,9 +499,16 @@ export function useAiSearch() {
         failed(result);
         return false;
       }
+      const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+      answerArrivalScrollTop.current = content?.scrollTop ?? null;
       wake();
       setMessages((list) => [...list, { role: "user", text: message }, { role: "ai", turn: result.data }]);
-      setRevealLast(true);
+      setRevealPending(true);
+      revealTimer.current = setTimeout(() => {
+        setRevealPending(false);
+        setWakeLast(false);
+        setRevealLast(true);
+      }, prefersReducedMotion() ? 0 : 300);
       // 여행 대화·지원하지 않는 요청은 조건을 바꾸지 않는다. 빈 모호 항목으로 덮지 않도록 최신 조건 카드·확인 버튼·결과를 그대로 둔다.
       if (changesConditions(result.data)) {
         // conditions는 누적 전체 조건이라 이전 값과 합치지 않고 교체한다. 조건이 바뀌었으니 이전 결과도 지운다.
@@ -268,11 +526,96 @@ export function useAiSearch() {
     }
   }
 
-  // 새 메시지·대기·결과가 생기면 대화 맨 아래를 보여 준다.
+  // 퍼블리싱 원본처럼 대기 말풍선이 렌더링되는 즉시 사용자 메시지를 상단 기준에 맞춘다.
+  useLayoutEffect(() => {
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const spacer = ref.current?.querySelector<HTMLElement>(".ai-scroll-spacer");
+    if (!spacer) return;
+    if (!pending) {
+      if (!content) return;
+      pendingScrollTarget.current = null;
+      // 서버 답변이 막 렌더된 프레임에는 spacer를 건드리지 않아 위치 변화를 막는다.
+      if (answerArrivalScrollTop.current !== null) {
+        answerArrivalScrollTop.current = null;
+        return;
+      }
+      const currentScrollTop = answerArrivalScrollTop.current ?? content.scrollTop;
+      answerArrivalScrollTop.current = null;
+      spacer.style.removeProperty("height");
+      spacer.style.removeProperty("min-height");
+
+      // 답변 렌더링으로 scrollHeight가 줄어들어도 현재 위치가 밀리지 않도록,
+      // 기본 하단 여백으로 부족한 만큼만 최소 spacer를 다시 확보한다.
+      const contentHeightWithoutSpacer = content.scrollHeight;
+      const requiredSpacerHeight = Math.max(0, currentScrollTop + content.clientHeight - contentHeightWithoutSpacer);
+      if (requiredSpacerHeight > 0) {
+        spacer.style.height = `${requiredSpacerHeight}px`;
+        spacer.style.minHeight = `${requiredSpacerHeight}px`;
+      }
+      // 답변 DOM이 반영되는 같은 레이아웃 단계에서 위치를 복원해 다음 페인트 전에 점프를 막는다.
+      content.scrollTop = currentScrollTop;
+      return;
+    }
+    const latestMessage = ref.current?.querySelector<HTMLElement>(".ai-turn.is-thinking .ai-user-message");
+    if (!content || !latestMessage) return;
+    const contentRect = content.getBoundingClientRect();
+    const messageRect = latestMessage.getBoundingClientRect();
+    const topOffset = matchMedia("(max-width: 699px)").matches ? 96 : 76;
+    const targetTop = Math.max(0, content.scrollTop + messageRect.top - contentRect.top - topOffset);
+    const contentHeightWithoutSpacer = content.scrollHeight - spacer.offsetHeight;
+    const requiredSpacerHeight = Math.max(0, targetTop + content.clientHeight + 24 - contentHeightWithoutSpacer);
+    const startTop = Math.max(0, content.scrollTop + messageRect.bottom - contentRect.bottom);
+
+    // 먼저 새 말풍선이 입력창 위쪽에 보이도록 대화 영역을 하단에 둔다.
+    spacer.style.height = `${requiredSpacerHeight}px`;
+    spacer.style.minHeight = `${requiredSpacerHeight}px`;
+    content.scrollTop = startTop;
+    pendingScrollTarget.current = targetTop;
+  }, [pending]);
+
+  // 새 답변의 순차 등장 모션이 끝난 뒤에만 spacer를 현재 위치를 수용하는 크기로 정리한다.
   useEffect(() => {
-    const content = ref.current?.querySelector(".ai-dialog-content");
-    content?.scrollTo({ top: content.scrollHeight, behavior: "smooth" });
-  }, [messages.length, pending, search]);
+    if (pending || !messages.length) return;
+    const timer = setTimeout(() => setSettleScrollSpace((value) => value + 1), 1700);
+    return () => clearTimeout(timer);
+  }, [messages.length, pending]);
+
+  useLayoutEffect(() => {
+    if (!settleScrollSpace) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const spacer = ref.current?.querySelector<HTMLElement>(".ai-scroll-spacer");
+    if (!content || !spacer) return;
+    const currentScrollTop = content.scrollTop;
+    spacer.style.removeProperty("height");
+    spacer.style.removeProperty("min-height");
+    const requiredSpacerHeight = Math.max(0, currentScrollTop + content.clientHeight - content.scrollHeight);
+    if (requiredSpacerHeight > 0) {
+      spacer.style.height = `${requiredSpacerHeight}px`;
+      spacer.style.minHeight = `${requiredSpacerHeight}px`;
+    }
+    content.scrollTop = currentScrollTop;
+  }, [settleScrollSpace]);
+
+  // 첫 페인트 이후에만 상단 이동을 시작해 퍼블리싱처럼 하단에서 올라오는 장면을 보여 준다.
+  useEffect(() => {
+    if (!pending) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    const targetTop = pendingScrollTarget.current;
+    if (!content || targetTop === null) return;
+    const frame = requestAnimationFrame(() => {
+      if (pendingScrollTarget.current !== targetTop) return;
+      content.scrollTo({ top: targetTop, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      pendingScrollTarget.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pending]);
+
+  // 검색 결과가 추가되는 경우에는 결과 목록이 보이도록 기존처럼 대화 하단을 보여 준다.
+  useEffect(() => {
+    if (!search) return;
+    const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
+    content?.scrollTo({ top: content.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [search]);
 
   /** 확인 버튼: 마지막 응답의 서버 conditionVersion으로 승인한 뒤 검색 POST를 한 번만 보낸다(SerpApi). */
   async function searchFlights() {
@@ -447,16 +790,38 @@ export function useAiSearch() {
   }, [resizeFollowup]);
 
   /** 최신 조건 카드에서 빠졌거나 애매한 칸의 글자를 튀어 오르게 한다(1111 시안 highlightMissingAiSummary, 5초 뒤 해제). */
-  function highlightMissing() {
+  function highlightMissing(labels: string[]) {
     const summary = ref.current?.querySelector<HTMLElement>(".ai-turn.is-live .ai-trip-summary");
     if (!summary) return null;
     const cells = [...summary.querySelectorAll<HTMLElement>(":scope > div")];
-    cells.forEach((cell) => cell.classList.remove("is-missing"));
+    cells.forEach((cell) => {
+      cell.classList.remove("is-missing");
+      cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
+        node.style.removeProperty("animation");
+        node.style.removeProperty("transform");
+        node.style.removeProperty("opacity");
+      });
+    });
     // 연달아 눌러도 애니메이션이 다시 돌도록 레이아웃을 한 번 확정한다.
     void summary.offsetWidth;
-    cells.filter((cell) => cell.classList.contains("is-flagged")).forEach((cell) => cell.classList.add("is-missing"));
+    const needsDate = labels.includes("여행 기간");
+    const needsTripType = labels.includes("왕복 / 편도");
+    const needsRoute = labels.some((label) => ["단일 출발지·도착지", "출발지", "도착지", "목적지"].includes(label));
+    if (needsDate) cells[0]?.classList.add("is-missing");
+    if (needsTripType) cells[2]?.classList.add("is-missing");
+    if (needsRoute) cells[4]?.classList.add("is-missing");
     clearTimeout(missingTimer.current);
-    missingTimer.current = setTimeout(() => cells.forEach((cell) => cell.classList.remove("is-missing")), 5000);
+    missingTimer.current = setTimeout(() => {
+      cells.filter((cell) => cell.classList.contains("is-missing")).forEach((cell) => {
+        cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
+          node.style.setProperty("animation", "none");
+          node.style.setProperty("transform", "none");
+          node.style.setProperty("opacity", "1");
+        });
+        cell.classList.remove("is-missing");
+      });
+      missingTimer.current = undefined;
+    }, 5000);
     return summary;
   }
 
@@ -478,15 +843,22 @@ export function useAiSearch() {
         setTimeout(() => active.classList.remove("is-scroll-target"), 900);
         return;
       }
-      highlightMissing()?.scrollIntoView({ behavior: smooth, block: "center" });
+      highlightMissing(missing)?.scrollIntoView({ behavior: smooth, block: "center" });
       return;
     }
-    highlightMissing();
+    highlightMissing(missing);
     notify(missing.length ? `다음 조건을 입력해 주세요.\n${missing.join(" · ")}` : "필수 조건을 입력해 주세요.");
   }
 
   async function submitFollowup(event: FormEvent) {
     event.preventDefault();
+    const query = draft.trim();
+    if (!query) {
+      showFollowupError();
+      followup.current?.focus();
+      return;
+    }
+    hideFollowupError();
     if (await send(draft)) setDraft("");
   }
 
@@ -536,6 +908,14 @@ export function useAiSearch() {
           항공권을 보려면 <strong>{labels.join(" · ")}</strong>를 입력해 주세요.
         </p>
       )}
+      {/* 조건 바꾸기는 아래 입력창으로 한다. 이 버튼은 대화·조건을 모두 비우고 처음부터 시작한다. */}
+      <button className="ai-new-chat" type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
+        <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M11.25 4.167L15.833 8.75M4.167 15.833L5.139 11.944L13.75 3.333C14.21 2.873 14.956 2.873 15.417 3.333L16.667 4.583C17.127 5.044 17.127 5.79 16.667 6.25L8.056 14.861L4.167 15.833Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="ai-action-label-mobile">새 대화</span>
+        <span className="ai-action-label-desktop">새 대화 시작하기</span>
+      </button>
       {(ready || labels.length > 0) && (
         <button className="ai-more-flights ai-search-flights" type="button" aria-disabled={!ready} title={ready ? undefined : "필수 조건을 입력해 주세요."} onClick={() => onSearchClick(live)}>
           <span className="search-glyph" aria-hidden="true" />
@@ -543,15 +923,6 @@ export function useAiSearch() {
           <span className="ai-action-label-desktop">이 조건으로 항공권 찾기</span>
         </button>
       )}
-      {/* 조건 바꾸기는 아래 입력창으로 한다. 이 버튼은 대화·조건을 모두 비우고 처음부터 시작한다. */}
-      <button className="ai-new-chat" type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
-        <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
-          <path d="M3.75 10A6.25 6.25 0 1 0 5.58 5.58" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M3.75 3.333V6.667H7.083" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="ai-action-label-mobile">새 대화</span>
-        <span className="ai-action-label-desktop">새 대화 시작하기</span>
-      </button>
       {live && results && (
         <button className="ai-more-flights" type="button" onClick={() => void openFlightList()}>
           <span className="search-glyph ai-action-label-desktop" aria-hidden="true" />
@@ -572,16 +943,29 @@ export function useAiSearch() {
       ref={ref}
       className="ai-dialog"
       aria-labelledby="ai-dialog-title"
+      onPointerDownCapture={(event) => {
+        const dialog = event.currentTarget;
+        const bounds = dialog.getBoundingClientRect();
+        backdropPointerStarted.current = event.target === dialog && (
+          event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom
+        );
+      }}
+      onPointerCancel={() => {
+        backdropPointerStarted.current = null;
+      }}
       onCancel={(event) => {
         event.preventDefault();
         void close();
       }}
       onClose={() => {
+        document.documentElement.classList.remove("ai-open");
         document.body.classList.remove("ai-open");
         ref.current?.querySelector(".ai-dialog-header")?.classList.remove("is-scroll-hidden");
       }}
       onClick={(event) => {
-        if (isBackdropClick(event) && !matchMedia("(max-width: 599px)").matches) void close();
+        const startedOnBackdrop = backdropPointerStarted.current;
+        backdropPointerStarted.current = null;
+        if (isBackdropClick(event) && startedOnBackdrop !== false && !matchMedia("(max-width: 599px)").matches) void close();
       }}
     >
       <div className="ai-dialog-header">
@@ -593,17 +977,23 @@ export function useAiSearch() {
           {!messages.length && !pending && (
             <div className="ai-answer">
               <strong>AI 답변</strong>
-              <p>여행 조건을 말씀해 주시면 정리해 드릴게요.</p>
+              <div className="ai-answer-text">
+                {renderAiMarkdown("여행 조건을 말씀해 주시면 정리해 드릴게요.", "여행 조건을 알려주세요")}
+              </div>
             </div>
           )}
           {/* 질문 하나와 그 답변을 한 묶음(.ai-turn)으로 그린다. 두 번째 묶음부터 위에 구분선이 생긴다. */}
           {turns.map((group, turnIndex) => {
             const live = turnIndex === liveTurn;
+            const latest = turnIndex === turns.length - 1;
+            const isNew = latest && (revealPending || revealLast);
+            const isRevealing = latest && revealLast;
+            const isWaking = latest && wakeLast;
             // 이전 조건 카드 묶음은 그때의 응답으로 안내·버튼 모양을 정한다(누르면 최신 묶음으로 데려간다).
             const card = group.find(({ entry }) => hasCard(entry))?.entry;
             const old = !live && card?.role === "ai" ? card.turn : null;
             return (
-            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${revealLast && turnIndex === turns.length - 1 ? " is-new is-revealing" : ""}`}>
+            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isWaking ? " is-waking" : ""}${isRevealing ? " is-revealing" : ""}`}>
               {group.map(({ entry: message, index }) =>
                 message.role === "user" ? (
                   <p key={index} className={`ai-user-message${isEmojiOnly(message.text) ? " is-emoji-only" : ""}`}>
@@ -613,15 +1003,17 @@ export function useAiSearch() {
                   <Fragment key={index}>
                     <div className="ai-answer">
                       <strong>AI 답변</strong>
-                      {/* reply는 텍스트로만 그린다(HTML 삽입 금지). */}
-                      <p>{message.turn.reply}</p>
+                      {/* API 답변은 안전한 React 노드로 Markdown 계층을 렌더링한다. */}
+                      <div className="ai-answer-text">
+                        {renderAiMarkdown(message.turn.reply, answerHeading(message.turn))}
+                      </div>
                     </div>
-                    {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
-                    {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}
                     {/* 장소 후보는 지금 고를 수 있는 마지막 카드에만 보여 준다. */}
                     {index === lastCard && turn && (
                       <LocationChips resolutions={turn.locationResolutions} disabled={pending} onPick={(text) => void send(text)} />
                     )}
+                    {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
+                    {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}
                   </Fragment>
                 ),
               )}
@@ -644,7 +1036,7 @@ export function useAiSearch() {
             </div>
           )}
           {resumed && !pending && (
-            <p className="ai-resume-note">새로고침 전 대화에 이어서 답했어요. 지난 메시지는 다시 표시되지 않아요.</p>
+            <p className="ai-resume-note">{"새로고침 전 대화에 이어서 답했어요.\n지난 메시지는 다시 표시되지 않아요."}</p>
           )}
           {error && (
             <p className="ai-error" role="alert">
@@ -656,10 +1048,11 @@ export function useAiSearch() {
               )}
             </p>
           )}
+          <div className="ai-scroll-spacer" aria-hidden="true" />
         </div>
       </div>
       <div className="ai-dialog-footer">
-        <form className="ai-followup-form" onSubmit={submitFollowup}>
+        <form ref={followupForm} className="ai-followup-form" onSubmit={submitFollowup} noValidate>
           <Img name="imgSparkleIcon.svg" />
           <label className="sr-only" htmlFor="ai-followup-input">
             여행 조건 추가 입력
@@ -671,17 +1064,26 @@ export function useAiSearch() {
             rows={1}
             maxLength={MAX_MESSAGE}
             placeholder="여행 조건을 자유롭게 말씀해 주세요."
+            aria-describedby="ai-followup-error"
+            aria-invalid={followupError}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDraft(value);
+              if (value.trim()) hideFollowupError();
+            }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.key !== "Enter" || event.shiftKey || matchMedia("(max-width: 599px)").matches) return;
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
             }}
           />
-          <button type="submit" aria-label="추가 조건 보내기" disabled={pending}>
+          <button type="submit" aria-label="추가 조건 보내기" aria-disabled={!draft.trim()} disabled={pending}>
             <Img name="imgSendIcon.svg" />
           </button>
+          <p key={followupErrorNonce} id="ai-followup-error" className={`ai-followup-error${followupError ? " is-entering" : ""}${followupErrorLeaving ? " is-leaving" : ""}`} role="alert" hidden={!followupError && !followupErrorLeaving}>
+            여행 조건을 입력해 주세요.
+          </p>
         </form>
       </div>
       {searching && <SiteLoader busy label="항공권을 찾는 중" />}

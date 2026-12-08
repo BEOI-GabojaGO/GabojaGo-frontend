@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- 조건 칸 국기·자리 아이콘은 작은 정적 파일이라 그대로 쓴다. */
 
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useConditionForm, type InitialCondition } from "@/components/flight/condition-form";
 import { useAiSearch } from "@/components/main/ai-search";
 import { prefersReducedMotion, useInfoDialog, useIsMobile, useToast } from "@/components/main/main-ui";
@@ -123,8 +123,15 @@ const MBTI_TYPES = ["INTJ", "INTP", "INFJ", "INFP", "ISTJ", "ISTP", "ISFJ", "ISF
 export function SearchPanel({ initialCondition, conditionTab }: { initialCondition?: InitialCondition | null; conditionTab?: boolean }) {
   const [mode, setMode] = useState<Mode>(initialCondition || conditionTab ? "조건" : "AI");
   const [prompt, setPrompt] = useState("");
+  const [promptError, setPromptError] = useState(false);
+  const [promptErrorLeaving, setPromptErrorLeaving] = useState(false);
+  const [promptErrorNonce, setPromptErrorNonce] = useState(0);
   const isMobile = useIsMobile();
   const promptInput = useRef<HTMLTextAreaElement>(null);
+  const promptErrorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const promptErrorExitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const promptLayoutAnimation = useRef<Animation | null>(null);
+  const previousPanelHeight = useRef<number | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tabList = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -140,6 +147,43 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   const [mbtiType, setMbtiType] = useState(MBTI_TYPES[0]);
   const activeIndex = TABS.findIndex((tab) => tab.mode === mode);
   const activeTab = TABS[activeIndex];
+
+  function hidePromptError() {
+    clearTimeout(promptErrorTimer.current);
+    clearTimeout(promptErrorExitTimer.current);
+    promptErrorTimer.current = undefined;
+    promptErrorExitTimer.current = undefined;
+    setPromptError(false);
+    if (!promptError) {
+      setPromptErrorLeaving(false);
+      return;
+    }
+    setPromptErrorLeaving(true);
+    promptErrorExitTimer.current = setTimeout(() => {
+      setPromptErrorLeaving(false);
+      promptErrorExitTimer.current = undefined;
+    }, 220);
+  }
+
+  function showPromptError() {
+    clearTimeout(promptErrorTimer.current);
+    clearTimeout(promptErrorExitTimer.current);
+    promptErrorTimer.current = undefined;
+    promptErrorExitTimer.current = undefined;
+    setPromptErrorLeaving(false);
+    setPromptError(true);
+    setPromptErrorNonce((nonce) => nonce + 1);
+    promptErrorTimer.current = setTimeout(() => {
+      promptErrorTimer.current = undefined;
+      hidePromptError();
+    }, 5000);
+  }
+
+  useEffect(() => () => {
+    clearTimeout(promptErrorTimer.current);
+    clearTimeout(promptErrorExitTimer.current);
+    promptLayoutAnimation.current?.cancel();
+  }, []);
 
   // 활성 탭 밑줄을 그 탭 아래로 옮기고(CSS transition), 고정 배경 높이(--hero-height)를 히어로 높이에 맞춘다.
   useLayoutEffect(() => {
@@ -168,6 +212,24 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
     void document.fonts?.ready.then(sync);
     return () => observer.disconnect();
   }, [activeIndex, mbti]);
+
+  // 오류 문구가 열리고 닫힐 때 검색 패널도 퍼블리싱처럼 같은 속도로 높이를 보간한다.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const nextHeight = panel.getBoundingClientRect().height;
+    const previousHeight = previousPanelHeight.current;
+    previousPanelHeight.current = nextHeight;
+    if (previousHeight === null || Math.abs(previousHeight - nextHeight) < 0.5 || prefersReducedMotion()) return;
+
+    promptLayoutAnimation.current?.cancel();
+    const animation = panel.animate([{ height: `${previousHeight}px` }, { height: `${nextHeight}px` }], TAB_MOTION);
+    promptLayoutAnimation.current = animation;
+    void animation.finished.catch(() => {}).then(() => {
+      if (promptLayoutAnimation.current !== animation) return;
+      promptLayoutAnimation.current = null;
+    });
+  }, [promptError, promptErrorLeaving]);
 
   // 탭 전환: 나가는 내용은 170ms 흐려지며 올라가고 새 내용은 아래에서 올라온다. 패널·히어로 높이는 420ms에 걸쳐 바뀐다.
   // 모바일에서 짧은 탭 → 조건·MBTI는 패널을 clip-path로 펼치고 아래 본문이 따라 내려간다(시안 activateTab).
@@ -265,7 +327,12 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   function submitPrompt(event: FormEvent) {
     event.preventDefault();
     const query = prompt.trim();
-    if (!query) return;
+    if (!query) {
+      showPromptError();
+      promptInput.current?.focus();
+      return;
+    }
+    hidePromptError();
     // AI 검색은 채팅 API로 연결한다. 사주 검색은 시안에 결과 화면이 없어 안내만 한다(API 미연결).
     if (mode === "AI") ai.ask(query);
     else show("여행 조건을 확인했어요", `“${query}”
@@ -305,7 +372,21 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
       </div>
 
       <div id="search-content" role="tabpanel" aria-labelledby={activeTab.id} hidden={condition || mbti}>
-        <PromptForm value={prompt} onChange={setPrompt} placeholder={placeholder} onSubmit={submitPrompt} inputRef={promptInput} />
+        <PromptForm
+          value={prompt}
+          onChange={(value) => {
+            setPrompt(value);
+            if (value.trim()) hidePromptError();
+          }}
+          placeholder={placeholder}
+          onSubmit={submitPrompt}
+          inputRef={promptInput}
+          error={promptError}
+          errorNonce={promptErrorNonce}
+        />
+        <p key={promptErrorNonce} id="travel-prompt-error" className={`prompt-error${promptError ? " is-entering" : ""}${promptErrorLeaving ? " is-leaving" : ""}`} role="alert" hidden={!promptError && !promptErrorLeaving}>
+          여행 조건을 입력해 주세요.
+        </p>
         <div className="suggestions">
           {SUGGESTIONS.map((text) => (
             <button
@@ -313,6 +394,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
               type="button"
               onClick={() => {
                 setPrompt(text);
+                hidePromptError();
                 promptInput.current?.focus();
               }}
             >

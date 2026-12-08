@@ -5,6 +5,7 @@ import { LoginDialog } from "@/components/main/login-dialog";
 import { MainCarousels } from "@/components/main/main-carousels";
 import { BenefitList, MainHeader } from "@/components/main/main-scroll";
 import { MainScrollRestoration } from "@/components/main/main-scroll-restoration";
+import { HeroBackground } from "@/components/main/hero-background";
 import { SearchPanel } from "@/components/main/search-panel";
 import { readConditionSearchParams } from "@/lib/flight-search-params.server";
 import "./main.css";
@@ -23,7 +24,7 @@ const BENEFITS = [
   { icon: "imgIconHear.svg", text: "사용자 고민을 경청해요" },
 ];
 
-// 11/23 시안: 8장. 장수를 바꾸면 main.css의 hero-slide(길이·구간 %)도 함께 바꾼다.
+// 11/23 시안: 8장. HeroBackground가 6.5초 간격으로 다음 이미지를 교체한다.
 const HERO_IMAGES = [
   "/main/imgFrame179.webp",
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/main/hero/hero-banner-${n}.webp`),
@@ -48,18 +49,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
       <main id="home">
         <section className="hero" aria-labelledby="hero-title">
-          {/* 6.5초마다 1.5초 동안 교차 전환한다(CSS만, main.css의 hero-slide). 장식용이라 alt를 비운다. */}
-          <div className="hero-background" aria-hidden="true">
-            {HERO_IMAGES.map((src, index) => (
-              <picture
-                key={src}
-                className="hero-background-slide"
-                style={{ animationDelay: `${index * 6.5 - 1.5}s` }}
-              >
-                <img src={src} alt="" fetchPriority={index ? "low" : "high"} />
-              </picture>
-            ))}
-          </div>
+          {/* 6.5초마다 1.5초 동안 교차 전환한다. 장식용이라 alt를 비운다. */}
+          <HeroBackground images={HERO_IMAGES} />
           <div className="hero-copy">
             <p className="badge">
               <img src="/main/imgSparkleIcon1.svg" alt="" />
