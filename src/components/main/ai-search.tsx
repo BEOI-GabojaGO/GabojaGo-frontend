@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- API의 항공사 로고 URL과 디자인 원본 SVG를 그대로 쓴다. */
 // 클라이언트 컴포넌트 전용(React 훅 포함). 서버 컴포넌트에서는 import하지 않는다.
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { airlinesOf, FlightHeart } from "@/components/flight/flight-list-ui";
 import { saveSelectedTrip } from "@/components/flight/selected-trip";
 import { closeDialogAnimated, Img, isBackdropClick, prefersReducedMotion, useToast } from "@/components/main/main-ui";
@@ -202,7 +202,12 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
   flushParagraph();
   closeList();
   flushQuote();
-  return output.length ? output : [<p key="empty" />];
+  const blocks = output.length ? output : [<p key="empty" />];
+  return blocks.map((block, index) =>
+    isValidElement<{ style?: CSSProperties }>(block)
+      ? cloneElement(block, { style: { ...block.props.style, animationDelay: `${360 + index * 100}ms` } })
+      : block,
+  );
 }
 
 /** resolutions: 검색할 때의 장소 해석 결과. 목록·요약으로 넘길 때 서버가 확정한 장소를 쓴다. */
@@ -261,7 +266,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * 메인 AI 검색(시안 AI Prompt Modal) + 채팅 API. 결정 사항은 docs/AI-SEARCH-DECISIONS.md.
  * 세션은 첫 메시지를 보낼 때 한 번만 만들고, 같은 대화의 메시지는 같은 ID로 보낸다. 자동 재시도는 하지 않는다.
  */
-export function useAiSearch() {
+export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn: ChatMessageResponse) => void } = {}) {
   const ref = useRef<HTMLDialogElement>(null);
   const backdropPointerStarted = useRef<boolean | null>(null);
   const sessionId = useRef<string | null>(null);
@@ -515,6 +520,7 @@ export function useAiSearch() {
         setTurn(result.data);
         setSearch(null);
         setQuotaExceeded(false);
+        onConditionsChange?.(result.data);
       }
       sent = true;
       return true;
@@ -900,16 +906,19 @@ export function useAiSearch() {
   );
 
   /** 묶음 아래 버튼 줄. live: 최신 조건 묶음(실제 상태). 이전 묶음은 그때의 빠진 조건·준비 여부로 모양만 보여 준다. */
-  const actions = (live: boolean, labels: string[], ready: boolean) => (
+  const actions = (live: boolean, labels: string[], ready: boolean, animationDelay = 0) => {
+    let itemIndex = 0;
+    const itemStyle = () => ({ animationDelay: `${animationDelay + itemIndex++ * 100}ms` });
+    return (
     <div className="ai-dialog-actions">
       {labels.length > 0 && (
-        <p className="ai-missing-conditions" role={live ? "status" : undefined}>
+        <p className="ai-missing-conditions" style={itemStyle()} role={live ? "status" : undefined}>
           {/* 11/23 시안: 한 줄 안내에 빠진 조건만 굵게("를"도 시안 그대로). */}
           항공권을 보려면 <strong>{labels.join(" · ")}</strong>를 입력해 주세요.
         </p>
       )}
       {/* 조건 바꾸기는 아래 입력창으로 한다. 이 버튼은 대화·조건을 모두 비우고 처음부터 시작한다. */}
-      <button className="ai-new-chat" type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
+      <button className="ai-new-chat" style={itemStyle()} type="button" disabled={!messages.length || resetting || pending || searching} onClick={confirmReset}>
         <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
           <path d="M11.25 4.167L15.833 8.75M4.167 15.833L5.139 11.944L13.75 3.333C14.21 2.873 14.956 2.873 15.417 3.333L16.667 4.583C17.127 5.044 17.127 5.79 16.667 6.25L8.056 14.861L4.167 15.833Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -917,14 +926,14 @@ export function useAiSearch() {
         <span className="ai-action-label-desktop">새 대화 시작하기</span>
       </button>
       {(ready || labels.length > 0) && (
-        <button className="ai-more-flights ai-search-flights" type="button" aria-disabled={!ready} title={ready ? undefined : "필수 조건을 입력해 주세요."} onClick={() => onSearchClick(live)}>
+        <button className="ai-more-flights ai-search-flights" style={itemStyle()} type="button" aria-disabled={!ready} title={ready ? undefined : "필수 조건을 입력해 주세요."} onClick={() => onSearchClick(live)}>
           <span className="search-glyph" aria-hidden="true" />
           <span className="ai-action-label-mobile">항공권 찾기</span>
           <span className="ai-action-label-desktop">이 조건으로 항공권 찾기</span>
         </button>
       )}
       {live && results && (
-        <button className="ai-more-flights" type="button" onClick={() => void openFlightList()}>
+        <button className="ai-more-flights" style={itemStyle()} type="button" onClick={() => void openFlightList()}>
           <span className="search-glyph ai-action-label-desktop" aria-hidden="true" />
           <svg className="ai-action-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
             <circle cx="8.75" cy="8.75" r="5.583" stroke="currentColor" strokeWidth="1.5" />
@@ -935,8 +944,29 @@ export function useAiSearch() {
         </button>
       )}
     </div>
-  );
+    );
+  };
 
+  const resumeStatusDelay = (() => {
+    if ((!revealPending && !revealLast) || messages.length > 2) return 0;
+    const latestMessage = [...(turns.at(-1) ?? [])].reverse().find(({ entry }) => entry.role === "ai");
+    if (!latestMessage || latestMessage.entry.role !== "ai") return 0;
+    const latestAi = latestMessage.entry;
+
+    const answerBlockCount = renderAiMarkdown(latestAi.turn.reply, answerHeading(latestAi.turn)).length;
+    const answerEndDelay = 360 + (answerBlockCount - 1) * 100 + 320;
+    const hasLocationPicks = latestMessage.index === lastCard && Boolean(turn?.locationResolutions?.some((resolution) => resolution.status === "AMBIGUOUS"));
+    const summaryDelay = answerEndDelay + (hasLocationPicks ? 420 : 0);
+    const contentEndDelay = hasCard(latestAi) ? summaryDelay + 870 : hasLocationPicks ? answerEndDelay + 320 : Math.max(320, answerEndDelay);
+    const flightStartDelay = contentEndDelay + 100;
+    const flightCount = Math.min(results?.items.length ?? 0, PAGE);
+    const flightEndDelay = results
+      ? flightStartDelay + 320 + Math.max(0, flightCount - 1) * 160 + 420
+      : flightStartDelay;
+    const actionDelay = flightEndDelay + 100;
+    const actionItemCount = (missing.length > 0 ? 1 : 0) + 1 + (canSearch || missing.length > 0 ? 1 : 0) + (results ? 1 : 0);
+    return actionDelay + Math.max(0, actionItemCount - 1) * 100 + 400;
+  })();
 
   const dialog = (
     <dialog
@@ -992,34 +1022,66 @@ export function useAiSearch() {
             // 이전 조건 카드 묶음은 그때의 응답으로 안내·버튼 모양을 정한다(누르면 최신 묶음으로 데려간다).
             const card = group.find(({ entry }) => hasCard(entry))?.entry;
             const old = !live && card?.role === "ai" ? card.turn : null;
-            return (
-            <div key={turnIndex} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isWaking ? " is-waking" : ""}${isRevealing ? " is-revealing" : ""}`}>
-              {group.map(({ entry: message, index }) =>
-                message.role === "user" ? (
+            let contentEndDelay = 0;
+            const renderedMessages = group.map(({ entry: message, index }) => {
+              if (message.role === "user") {
+                contentEndDelay = Math.max(contentEndDelay, 320);
+                return (
                   <p key={index} className={`ai-user-message${isEmojiOnly(message.text) ? " is-emoji-only" : ""}`}>
                     {message.text}
                   </p>
-                ) : (
-                  <Fragment key={index}>
-                    <div className="ai-answer">
-                      <strong>AI 답변</strong>
-                      {/* API 답변은 안전한 React 노드로 Markdown 계층을 렌더링한다. */}
-                      <div className="ai-answer-text">
-                        {renderAiMarkdown(message.turn.reply, answerHeading(message.turn))}
-                      </div>
-                    </div>
-                    {/* 장소 후보는 지금 고를 수 있는 마지막 카드에만 보여 준다. */}
-                    {index === lastCard && turn && (
-                      <LocationChips resolutions={turn.locationResolutions} disabled={pending} onPick={(text) => void send(text)} />
-                    )}
-                    {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
-                    {hasCard(message) && <TripSummary turn={index === lastCard && turn ? turn : message.turn} />}
-                  </Fragment>
-                ),
-              )}
-              {live && results && flightList}
-              {live ? actions(true, missing, canSearch) : old && actions(false, missingLabels(old), readyToSearch(old))}
-            </div>
+                );
+              }
+
+              const answerBlocks = renderAiMarkdown(message.turn.reply, answerHeading(message.turn));
+              const answerEndDelay = 360 + (answerBlocks.length - 1) * 100 + 320;
+              const hasLocationPicks = index === lastCard && Boolean(turn?.locationResolutions?.some((resolution) => resolution.status === "AMBIGUOUS"));
+              const locationDelay = answerEndDelay;
+              const summaryDelay = answerEndDelay + (hasLocationPicks ? 420 : 0);
+              contentEndDelay = Math.max(
+                contentEndDelay,
+                hasCard(message) ? summaryDelay + 870 : hasLocationPicks ? locationDelay + 320 : answerEndDelay,
+              );
+
+              return (
+                <Fragment key={index}>
+                  <div className="ai-answer">
+                    <strong>AI 답변</strong>
+                    {/* API 답변은 안전한 React 노드로 Markdown 계층을 렌더링한다. */}
+                    <div className="ai-answer-text">{answerBlocks}</div>
+                  </div>
+                  {/* 장소 후보는 지금 고를 수 있는 마지막 카드에만 보여 준다. */}
+                  {index === lastCard && turn && (
+                    <LocationChips
+                      resolutions={turn.locationResolutions}
+                      disabled={pending}
+                      animationDelay={locationDelay}
+                      onPick={(text) => void send(text)}
+                    />
+                  )}
+                  {/* 답변마다 그때의 조건을 보여 준다(여행 대화 제외). 마지막 카드는 409 갱신을 반영하려고 최신 turn을 쓴다. */}
+                  {hasCard(message) && (
+                    <TripSummary
+                      turn={index === lastCard && turn ? turn : message.turn}
+                      animationDelay={summaryDelay}
+                    />
+                  )}
+                </Fragment>
+              );
+            });
+            const flightStartDelay = contentEndDelay + 100;
+            const flightCount = Math.min(results?.items.length ?? 0, PAGE);
+            const flightEndDelay = live && results
+              ? flightStartDelay + 320 + Math.max(0, flightCount - 1) * 160 + 420
+              : flightStartDelay;
+            const actionDelay = flightEndDelay + 100;
+            const sequenceStyle = { "--ai-flight-start-delay": `${flightStartDelay}ms` } as CSSProperties;
+            return (
+              <div key={turnIndex} style={sequenceStyle} className={`ai-turn${live ? " is-live" : ""}${isNew ? " is-new" : ""}${isWaking ? " is-waking" : ""}${isRevealing ? " is-revealing" : ""}`}>
+                {renderedMessages}
+                {live && results && flightList}
+                {live ? actions(true, missing, canSearch, actionDelay) : old && actions(false, missingLabels(old), readyToSearch(old))}
+              </div>
             );
           })}
           {pending && (
@@ -1036,13 +1098,19 @@ export function useAiSearch() {
             </div>
           )}
           {resumed && !pending && (
-            <p className="ai-resume-note">{"새로고침 전 대화에 이어서 답했어요.\n지난 메시지는 다시 표시되지 않아요."}</p>
+            <p className="ai-resume-note">
+              {["새로고침 전 대화에 이어서 답했어요.", "지난 메시지는 다시 표시되지 않아요."].map((line, index) => (
+                <span key={line} style={{ animationDelay: `${resumeStatusDelay + index * 120}ms` }}>{line}</span>
+              ))}
+            </p>
           )}
           {error && (
-            <p className="ai-error" role="alert">
-              {error}
+            <p key={error} className="ai-error" role="alert">
+              {error.split("\n").map((line, index) => (
+                <span key={`${index}-${line}`} style={{ animationDelay: `${(resumed && !messages.length ? 520 : 0) + index * 120}ms` }}>{line}</span>
+              ))}
               {expired && (
-                <button className="ai-restart" type="button" disabled={resetting} onClick={() => void resetChat()}>
+                <button className="ai-restart" style={{ animationDelay: `${(resumed && !messages.length ? 520 : 0) + error.split("\n").length * 120}ms` }} type="button" disabled={resetting} onClick={() => void resetChat()}>
                   새 대화 시작
                 </button>
               )}
@@ -1157,15 +1225,19 @@ function missingLabels(turn: Pick<ChatMessageResponse, "missingFields" | "ambigu
 }
 
 /** 조건 요약 카드. 아직 없거나 애매한 칸은 분홍색으로 강조한다. */
-function TripSummary({ turn }: { turn: Pick<ChatMessageResponse, "conditions" | "missingFields" | "ambiguousFields" | "locationResolutions"> }) {
+function TripSummary({ turn, animationDelay = 0 }: { turn: Pick<ChatMessageResponse, "conditions" | "missingFields" | "ambiguousFields" | "locationResolutions">; animationDelay?: number }) {
   const c = turn.conditions ?? {};
   const flagged = new Set([...turn.missingFields, ...turn.ambiguousFields].map((field) => FIELD_CELL[field]));
-  const cell = (key: SummaryCell, label: string, value: ReactNode) => (
-    <div className={flagged.has(key) ? "is-flagged" : undefined}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
+  let cellIndex = 0;
+  const cell = (key: SummaryCell, label: string, value: ReactNode) => {
+    const index = cellIndex++;
+    return (
+      <div className={flagged.has(key) ? "is-flagged" : undefined}>
+        <span style={{ animationDelay: `${animationDelay + index * 100}ms` }}>{label}</span>
+        <strong style={{ animationDelay: `${animationDelay + index * 100 + 50}ms` }}>{value}</strong>
+      </div>
+    );
+  };
   return (
     <section className="ai-trip-summary" aria-label="검색 조건 요약">
       {cell("period", "여행 기간", tripPeriod(c))}
@@ -1206,11 +1278,11 @@ function toParticle(word: string) {
  * 누르면 "출발지는 청주국제공항으로 할게"를 다음 메시지로 보낸다(서버에 후보 선택 API가 없음).
  * 주변 공항 거리는 직선거리라 이동 시간처럼 표현하지 않는다.
  */
-function LocationChips({ resolutions, disabled, onPick }: { resolutions?: ChatLocationResolution[]; disabled: boolean; onPick: (text: string) => void }) {
+function LocationChips({ resolutions, disabled, animationDelay = 0, onPick }: { resolutions?: ChatLocationResolution[]; disabled: boolean; animationDelay?: number; onPick: (text: string) => void }) {
   const ambiguous = resolutions?.filter((r) => r.status === "AMBIGUOUS") ?? [];
   if (!ambiguous.length) return null;
   return (
-    <div className="ai-location-picks">
+    <div className="ai-location-picks" style={{ animationDelay: `${animationDelay}ms` }}>
       {ambiguous.map((r) => {
         const options = r.nearbyAirportCandidates.length
           ? r.nearbyAirportCandidates.map(({ location, straightLineDistanceKm }) => ({ location, note: ` · 직선거리 약 ${straightLineDistanceKm}km` }))
