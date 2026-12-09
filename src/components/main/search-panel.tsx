@@ -3,12 +3,14 @@
 /* eslint-disable @next/next/no-img-element -- 조건 칸 국기·자리 아이콘은 작은 정적 파일이라 그대로 쓴다. */
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { useConditionForm, type InitialCondition } from "@/components/flight/condition-form";
+import { useConditionForm, type Condition, type InitialCondition } from "@/components/flight/condition-form";
 import { useAiSearch } from "@/components/main/ai-search";
 import { prefersReducedMotion, useInfoDialog, useIsMobile, useToast } from "@/components/main/main-ui";
 import { PromptForm } from "@/components/main/prompt-form";
 import { formatLocation } from "@/lib/flight-client";
 import { FLAGS } from "@/lib/flags";
+import type { ChatMessageResponse } from "@/lib/chat-types";
+import { resolveLocation } from "@/lib/locations";
 import type { LocationOption } from "@/lib/flight-types";
 
 type Mode = "AI" | "조건" | "사주" | "MBTI";
@@ -141,7 +143,8 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   const indicator = useRef<HTMLSpanElement>(null);
   const { show, dialog } = useInfoDialog();
   const { notify, toast } = useToast();
-  const ai = useAiSearch();
+  const conditionForm = useConditionForm(initialCondition, { notify, portal: ".main-page", chain: true });
+  const ai = useAiSearch({ onConditionsChange: (turn) => conditionForm.update(conditionPatchFromAi(turn)) });
   const condition = mode === "조건";
   const mbti = mode === "MBTI";
   const [mbtiType, setMbtiType] = useState(MBTI_TYPES[0]);
@@ -432,7 +435,7 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
       </div>
 
       <div id="condition-content" role="tabpanel" aria-labelledby="tab-condition" hidden={!condition}>
-        <ConditionSearch notify={notify} initial={initialCondition} />
+        <ConditionSearch form={conditionForm} />
       </div>
 
       {dialog}
@@ -442,8 +445,8 @@ export function SearchPanel({ initialCondition, conditionTab }: { initialConditi
   );
 }
 
-function ConditionSearch({ notify, initial }: { notify: (text: string) => void; initial?: InitialCondition | null }) {
-  const { state, update, error, field, pickerPanel, submit, datesText, passengersText } = useConditionForm(initial, { notify, portal: ".main-page", chain: true });
+function ConditionSearch({ form }: { form: ReturnType<typeof useConditionForm> }) {
+  const { state, update, error, field, pickerPanel, submit, datesText, passengersText } = form;
   const { origin, destination } = state;
 
   return (
@@ -487,6 +490,57 @@ function ConditionSearch({ notify, initial }: { notify: (text: string) => void; 
       {pickerPanel}
     </>
   );
+}
+
+const CABIN_NAMES = ["일반석", "프리미엄 일반석", "비즈니스석", "일등석"];
+
+/** AI가 확정한 조건 중 조건 검색 폼이 표현할 수 있는 항목만 폼 값으로 바꾼다. */
+function conditionPatchFromAi(turn: ChatMessageResponse): Partial<Condition> {
+  const conditions = turn.conditions;
+  if (!conditions) return {};
+
+  const patch: Partial<Condition> = {};
+  if (conditions.tripType) {
+    patch.trip = conditions.tripType === "ONE_WAY" ? "oneway" : "round";
+    if (conditions.tripType === "ONE_WAY") patch.return = null;
+  }
+
+  if (conditions.dateMode === "FLEXIBLE") {
+    patch.depart = null;
+    patch.return = null;
+  } else {
+    if (conditions.outboundDate) patch.depart = conditions.outboundDate;
+    if (conditions.returnDate) patch.return = conditions.returnDate;
+    else if (conditions.tripType === "ROUND_TRIP") patch.return = null;
+  }
+
+  if (conditions.adults !== undefined) patch.adults = conditions.adults;
+  if (conditions.children !== undefined) patch.children = conditions.children;
+
+  const infantsInSeat = conditions.infantsInSeat ?? 0;
+  const infantsOnLap = conditions.infantsOnLap ?? 0;
+  if ((conditions.infantsInSeat !== undefined || conditions.infantsOnLap !== undefined) && !(infantsInSeat > 0 && infantsOnLap > 0)) {
+    patch.infants = infantsInSeat + infantsOnLap;
+    if (infantsInSeat > 0) patch.infantSeat = "seat";
+    else if (infantsOnLap > 0) patch.infantSeat = "lap";
+  }
+
+  if (conditions.travelClass && CABIN_NAMES[conditions.travelClass - 1]) {
+    patch.cabin = CABIN_NAMES[conditions.travelClass - 1];
+  }
+
+  const place = (field: "origin" | "destination", expression?: string): LocationOption | null | undefined => {
+    const resolution = turn.locationResolutions?.find((item) => item.field === field);
+    if (resolution) return resolution.status === "RESOLVED" ? resolution.candidates[0] ?? null : null;
+    return expression === undefined ? undefined : resolveLocation(expression);
+  };
+
+  const origin = place("origin", conditions.origin);
+  const destination = place("destination", conditions.destination);
+  if (origin !== undefined) patch.origin = origin;
+  if (destination !== undefined) patch.destination = destination;
+
+  return patch;
 }
 
 /**
