@@ -1275,7 +1275,7 @@ function toParticle(word: string) {
 
 /**
  * 장소 후보 칩(시안 없음, 메인 조건 검색 칩 모양). 후보가 여러 개(AMBIGUOUS)일 때만 보여 주고,
- * 누르면 "출발지는 청주국제공항으로 할게"를 다음 메시지로 보낸다(서버에 후보 선택 API가 없음).
+ * 누르면 "출발지는 청주 국제공항으로 할게"를 다음 메시지로 보낸다(서버에 후보 선택 API가 없음).
  * 주변 공항 거리는 직선거리라 이동 시간처럼 표현하지 않는다.
  */
 function LocationChips({ resolutions, disabled, animationDelay = 0, onPick }: { resolutions?: ChatLocationResolution[]; disabled: boolean; animationDelay?: number; onPick: (text: string) => void }) {
