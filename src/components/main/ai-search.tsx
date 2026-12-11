@@ -254,11 +254,30 @@ const SEARCH_FAILURES: Record<string, string> = {
   CHAT_SEARCH_BUSY: "검색 요청이 많아요. 잠시 후 다시 눌러 주세요.",
   // 상태 GET의 FAILED 사유: 서버 재시작으로 중단. 조건은 남아 있어 같은 버튼으로 다시 검색할 수 있다.
   CHAT_SEARCH_INTERRUPTED: "서버가 다시 시작돼 검색이 중단됐어요. 다시 검색해 주세요.",
-  AI_SERVICE_FAILED: "AI가 조건을 해석하지 못했어요.\n입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
+  // 백엔드는 AI 서버 장애·AI 응답 형식 오류·조건 범위 초과(성인 10명, 0박 등)를 모두 이 코드로 보낸다(2026-12-11 측정, docs/ai-error-check.md).
+  // 범위 초과는 다시 보내도 실패하므로 확인할 점을 함께 안내한다. 백엔드가 코드를 나누면 간헐 실패용 문구로 줄인다.
+  AI_SERVICE_FAILED: "AI가 조건을 처리하지 못했어요.\n인원(성인 9명·아동/유아 8명까지)이나 숙박(1박 이상)을 확인하고, 문장을 조금 바꿔 다시 보내 주세요.",
   AI_SERVICE_TIMEOUT: "AI 응답이 늦어지고 있어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
   // AI 호출 한도(429, 백엔드 PR #20부터 502 대신 이 코드로 온다).
   AI_RATE_LIMITED: "AI 요청이 잠시 많아요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
+  // 프록시(backend-proxy.ts)가 백엔드에 닿지 못한 502.
+  BACKEND_UNREACHABLE: "서버에 연결하지 못했어요. 입력한 문장은 그대로 두었으니 잠시 후 다시 보내 주세요.",
 };
+
+type Failure = { status?: number; code?: string; message: string };
+
+/** 코드별 안내 → 네트워크 끊김(status 0) → 코드 없는 5xx → 서버 문구 순으로 고른다. */
+function failureMessage({ status, code, message }: Failure) {
+  if (code && SEARCH_FAILURES[code]) return SEARCH_FAILURES[code];
+  if (status === 0) return "인터넷 연결을 확인하고 다시 보내 주세요.";
+  if (!code && status && status >= 500) return "잠시 문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
+  return message;
+}
+
+/** 화면에는 안내만 보이므로 원인 파악용으로 상태·코드·서버 문구를 콘솔에 남긴다(사용자 결정 2026-12-11). */
+function logFailure(action: string, { status, code, message }: Failure) {
+  console.warn("[AI 검색 오류]", { action, status, code, message });
+}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -424,7 +443,8 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       setResetting(false);
       if (!result.ok) {
         // 자동 재시도하지 않는다. 대화는 그대로 두고 다시 누르게 한다.
-        setError(result.message);
+        logFailure("새 대화", result);
+        setError(failureMessage(result));
         return;
       }
       sessionId.current = result.data.chatSessionId;
@@ -448,7 +468,8 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
   }
 
   /** 세션 404는 대화 만료다. 다른 404(검색 기록 없음 등)와 구분한다. */
-  function failed(result: { code?: string; message: string }) {
+  function failed(result: Failure, action: string) {
+    logFailure(action, result);
     if (result.code === "CHAT_SESSION_NOT_FOUND") {
       sessionId.current = null;
       storage.set(null);
@@ -457,7 +478,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       return;
     }
     if (result.code === "SERPAPI_QUOTA_EXCEEDED") setQuotaExceeded(true);
-    setError(SEARCH_FAILURES[result.code ?? ""] ?? result.message);
+    setError(failureMessage(result));
   }
 
   /** 메시지 하나를 보낸다. 성공하면 true(추가 입력창 비우기용). 실패하면 입력은 그대로 둔다. */
@@ -491,7 +512,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
         } else {
           const created = await requestJson<ChatSessionCreated>("/api/v1/chat-sessions", { method: "POST" });
           if (!created.ok) {
-            setError(created.message);
+            failed(created, "세션 생성");
             return false;
           }
           sessionId.current = created.data.chatSessionId;
@@ -501,7 +522,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       const result = await postJson<ChatMessageResponse>(`/api/v1/chat-sessions/${encodeURIComponent(sessionId.current)}/messages`, { message });
       if (!result.ok) {
         // 메시지는 자동 재시도하지 않는다(중복 저장·LLM 호출). 입력은 그대로 둔다.
-        failed(result);
+        failed(result, "메시지");
         return false;
       }
       const content = ref.current?.querySelector<HTMLElement>(".ai-dialog-content");
@@ -634,7 +655,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       const confirmed = await postJson<ChatConfirmation>(`${base}/confirmation`, { conditionVersion: turn.conditionVersion });
       if (!confirmed.ok) {
         if (confirmed.code === "CHAT_CONDITION_VERSION_CONFLICT") await refreshConditions(base);
-        else failed(confirmed);
+        else failed(confirmed, "조건 승인");
         return;
       }
       // 결과에 dateMode가 없을 수 있어 승인한 조건의 dateMode로 구분한다.
@@ -650,7 +671,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       // 대기열 포화(503 BUSY)는 접수 자체가 안 된 것이라 확인할 검색이 없다.
       const unclear = result.status === 0 || result.status >= 500 || result.code === "CHAT_SEARCH_IN_PROGRESS";
       if (unclear && result.code !== "CHAT_SEARCH_BUSY") await checkSearch(base, show);
-      else failed(result);
+      else failed(result, "검색");
     } finally {
       setSearching(false);
     }
@@ -659,7 +680,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
   /** 승인 409: 서버의 최신 조건·버전으로 바꾸고 사용자가 다시 확인하게 한다(자동 승인하지 않음). */
   async function refreshConditions(base: string) {
     const latest = await requestJson<ChatSessionState>(base);
-    if (!latest.ok) return failed(latest);
+    if (!latest.ok) return failed(latest, "조건 새로고침");
     const { state, conditions, conditionVersion } = latest.data;
     setTurn((current) => current && { ...current, state, conditions, conditionVersion });
     setError("조건이 바뀌었어요. 최신 조건을 확인하고 다시 눌러 주세요.");
@@ -671,12 +692,12 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       const status = await requestJson<ChatSearchStatus>(`${base}/search`);
       if (!status.ok) {
         if (status.code === "CHAT_SEARCH_NOT_FOUND") setError("검색 기록을 찾을 수 없어요. 다시 검색하려면 버튼을 눌러 주세요.");
-        else failed(status);
+        else failed(status, "검색 상태");
         return;
       }
       const job = status.data;
       if (job.status === "COMPLETED" && job.result) return show(job.result);
-      if (job.status === "FAILED") return failed({ code: job.failureCode ?? undefined, message: SEARCH_FAILURES.FLIGHT_SEARCH_FAILED });
+      if (job.status === "FAILED") return failed({ code: job.failureCode ?? undefined, message: SEARCH_FAILURES.FLIGHT_SEARCH_FAILED }, "검색 작업");
       if (!ref.current?.open) return;
       await wait(STATUS_POLL_MS);
     }
