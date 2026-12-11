@@ -18,15 +18,15 @@ type City = [
 
 const CITIES: City[] = ([
   ["SEL", "서울", "Seoul", "대한민국", 10, [
-    ["ICN", "인천국제공항", "Incheon International Airport"],
-    ["GMP", "김포국제공항", "Gimpo International Airport"],
+    ["ICN", "인천 국제공항", "Incheon International Airport"],
+    ["GMP", "김포 국제공항", "Gimpo International Airport"],
   ]],
-  ["PUS", "부산", "Busan", "대한민국", 110, [["PUS", "김해국제공항", "Gimhae International Airport"]]],
-  ["CJU", "제주", "Jeju", "대한민국", 50, [["CJU", "제주국제공항", "Jeju International Airport"]]],
-  ["TAE", "대구", "Daegu", "대한민국", 120, [["TAE", "대구국제공항", "Daegu International Airport"]]],
-  ["CJJ", "청주", "Cheongju", "대한민국", 130, [["CJJ", "청주국제공항", "Cheongju International Airport"]]],
-  ["MWX", "무안", "Muan", "대한민국", 140, [["MWX", "무안국제공항", "Muan International Airport"]]],
-  ["YNY", "양양", "Yangyang", "대한민국", 150, [["YNY", "양양국제공항", "Yangyang International Airport"]]],
+  ["PUS", "부산", "Busan", "대한민국", 110, [["PUS", "김해 국제공항", "Gimhae International Airport"]]],
+  ["CJU", "제주", "Jeju", "대한민국", 50, [["CJU", "제주 국제공항", "Jeju International Airport"]]],
+  ["TAE", "대구", "Daegu", "대한민국", 120, [["TAE", "대구 국제공항", "Daegu International Airport"]]],
+  ["CJJ", "청주", "Cheongju", "대한민국", 130, [["CJJ", "청주 국제공항", "Cheongju International Airport"]]],
+  ["MWX", "무안", "Muan", "대한민국", 140, [["MWX", "무안 국제공항", "Muan International Airport"]]],
+  ["YNY", "양양", "Yangyang", "대한민국", 150, [["YNY", "양양 국제공항", "Yangyang International Airport"]]],
 
   ["TYO", "도쿄", "Tokyo", "일본", 20, [
     ["NRT", "나리타 국제공항", "Narita International Airport"],
