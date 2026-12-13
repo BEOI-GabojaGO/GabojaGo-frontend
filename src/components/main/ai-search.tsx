@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- API의 항공사 로고 URL과 디자인 원본 SVG를 그대로 쓴다. */
 // 클라이언트 컴포넌트 전용(React 훅 포함). 서버 컴포넌트에서는 import하지 않는다.
 import { useRouter } from "next/navigation";
-import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { airlinesOf, FlightHeart } from "@/components/flight/flight-list-ui";
 import { saveSelectedTrip } from "@/components/flight/selected-trip";
 import { closeDialogAnimated, Img, isBackdropClick, prefersReducedMotion, useToast } from "@/components/main/main-ui";
@@ -27,6 +27,9 @@ import { resolveLocationRemote } from "@/lib/locations";
 const MAX_MESSAGE = 1000;
 /** 다이얼로그에는 3장만 보여 준다. "더 많은 항공권 찾기"는 같은 조건으로 조건 검색 화면으로 넘긴다(결정 3.2 (b)). */
 const PAGE = 3;
+const AI_ANSWER_LINE_START_DELAY = 180;
+const AI_ANSWER_LINE_STAGGER = 90;
+const AI_ANSWER_LINE_DURATION = 320;
 
 const AI_INLINE_MARKDOWN = /(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
 
@@ -93,7 +96,7 @@ type AiListLine = { indent: number; ordered: boolean; start: number; text: strin
  * 들여쓰기로 목록 계층을 만든다. 가장 얕은 줄이 이 단계의 항목이고, 더 들여쓴 줄은 앞 항목의 하위 목록이 된다.
  * 같은 단계에서 글머리(-·*)와 번호(1.)가 바뀌면 목록을 나눈다.
  */
-function renderAiList(lines: AiListLine[], keyPrefix: string): ReactNode[] {
+function renderAiList(lines: AiListLine[], keyPrefix: string, revealLine: () => { className: string; style: CSSProperties }): ReactNode[] {
   const base = Math.min(...lines.map((line) => line.indent));
   const items: { line: AiListLine; children: AiListLine[] }[] = [];
   lines.forEach((line) => {
@@ -107,12 +110,15 @@ function renderAiList(lines: AiListLine[], keyPrefix: string): ReactNode[] {
     let end = start;
     while (end < items.length && items[end].line.ordered === ordered) end++;
     const key = `${keyPrefix}-${start}`;
-    const children = items.slice(start, end).map(({ line, children: nested }, index) => (
-      <li key={`${key}-item-${index}`}>
-        {renderAiInlineMarkdown(line.text)}
-        {nested.length > 0 && renderAiList(nested, `${key}-item-${index}`)}
-      </li>
-    ));
+    const children = items.slice(start, end).map(({ line, children: nested }, index) => {
+      const reveal = revealLine();
+      return (
+        <li key={`${key}-item-${index}`} className={reveal.className} style={reveal.style}>
+          {renderAiInlineMarkdown(line.text)}
+          {nested.length > 0 && renderAiList(nested, `${key}-item-${index}`, revealLine)}
+        </li>
+      );
+    });
     const first = items[start].line.start;
     lists.push(ordered ? <ol key={key} start={first === 1 ? undefined : first}>{children}</ol> : <ul key={key}>{children}</ul>);
     start = end;
@@ -120,38 +126,41 @@ function renderAiList(lines: AiListLine[], keyPrefix: string): ReactNode[] {
   return lists;
 }
 
-function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[] {
+function renderAiMarkdown(source: string, fallbackHeading?: string, revealState = { index: 0 }): ReactNode[] {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
   const output: ReactNode[] = [];
   let paragraph: string[] = [];
   let listLines: AiListLine[] = [];
   let quoteLines: string[] = [];
   let blockIndex = 0;
+  const revealLine = () => ({
+    className: "ai-answer-line",
+    style: { animationDelay: `${AI_ANSWER_LINE_START_DELAY + revealState.index++ * AI_ANSWER_LINE_STAGGER}ms` },
+  });
 
   const firstContentLine = lines.find((line) => line.trim())?.trim() ?? "";
   if (fallbackHeading && !/^(#{1,3})\s+.+$/.test(firstContentLine)) {
-    output.push(<h4 key={`heading-${blockIndex++}`}>{renderAiInlineMarkdown(fallbackHeading)}</h4>);
+    output.push(<h4 key={`heading-${blockIndex++}`} {...revealLine()}>{renderAiInlineMarkdown(fallbackHeading)}</h4>);
   }
 
   const flushParagraph = () => {
     if (!paragraph.length) return;
-    const content = paragraph.flatMap((line, index) => [
-      ...(index ? [<br key={`break-${index}`} />] : []),
-      ...renderAiInlineMarkdown(line),
-    ]);
+    const content = paragraph.map((line, index) => (
+      <span key={`line-${index}`} {...revealLine()}>{renderAiInlineMarkdown(line)}</span>
+    ));
     output.push(<p key={`paragraph-${blockIndex++}`}>{content}</p>);
     paragraph = [];
   };
 
   const closeList = () => {
     if (!listLines.length) return;
-    output.push(...renderAiList(listLines, `list-${blockIndex++}`));
+    output.push(...renderAiList(listLines, `list-${blockIndex++}`, revealLine));
     listLines = [];
   };
 
   const flushQuote = () => {
     if (!quoteLines.length) return;
-    output.push(<blockquote key={`quote-${blockIndex++}`}>{renderAiMarkdown(quoteLines.join("\n"))}</blockquote>);
+    output.push(<blockquote key={`quote-${blockIndex++}`}>{renderAiMarkdown(quoteLines.join("\n"), undefined, revealState)}</blockquote>);
     quoteLines = [];
   };
 
@@ -177,7 +186,7 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
       flushParagraph();
       closeList();
       flushQuote();
-      output.push(<hr key={`rule-${blockIndex++}`} />);
+      output.push(<hr key={`rule-${blockIndex++}`} {...revealLine()} />);
       return;
     }
 
@@ -187,7 +196,7 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
       flushParagraph();
       closeList();
       flushQuote();
-      output.push(<h5 key={`section-${blockIndex++}`}>{renderAiInlineMarkdown((sectionLabel ?? emphasizedHeading)![1])}</h5>);
+      output.push(<h5 key={`section-${blockIndex++}`} {...revealLine()}>{renderAiInlineMarkdown((sectionLabel ?? emphasizedHeading)![1])}</h5>);
       return;
     }
 
@@ -198,9 +207,10 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
       flushQuote();
       const content = renderAiInlineMarkdown(heading[2]);
       const key = `heading-${blockIndex++}`;
-      if (heading[1].length === 1) output.push(<h3 key={key}>{content}</h3>);
-      else if (heading[1].length === 2) output.push(<h4 key={key}>{content}</h4>);
-      else output.push(<h5 key={key}>{content}</h5>);
+      const reveal = revealLine();
+      if (heading[1].length === 1) output.push(<h3 key={key} {...reveal}>{content}</h3>);
+      else if (heading[1].length === 2) output.push(<h4 key={key} {...reveal}>{content}</h4>);
+      else output.push(<h5 key={key} {...reveal}>{content}</h5>);
       return;
     }
 
@@ -228,12 +238,15 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
   flushParagraph();
   closeList();
   flushQuote();
-  const blocks = output.length ? output : [<p key="empty" />];
-  return blocks.map((block, index) =>
-    isValidElement<{ style?: CSSProperties }>(block)
-      ? cloneElement(block, { style: { ...block.props.style, animationDelay: `${360 + index * 100}ms` } })
-      : block,
-  );
+  return output.length ? output : [<p key="empty" />];
+}
+
+function aiAnswerEndDelay(source: string, fallbackHeading?: string) {
+  const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const firstContentLine = lines.find((line) => line.trim())?.trim() ?? "";
+  const fallbackCount = fallbackHeading && !/^(#{1,3})\s+.+$/.test(firstContentLine) ? 1 : 0;
+  const lineCount = Math.max(1, fallbackCount + lines.filter((line) => line.trim()).length);
+  return AI_ANSWER_LINE_START_DELAY + (lineCount - 1) * AI_ANSWER_LINE_STAGGER + AI_ANSWER_LINE_DURATION;
 }
 
 /** resolutions: 검색할 때의 장소 해석 결과. 목록·요약으로 넘길 때 서버가 확정한 장소를 쓴다. */
@@ -851,6 +864,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       cell.classList.remove("is-missing");
       cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
         node.style.removeProperty("animation");
+        node.style.removeProperty("animation-delay");
         node.style.removeProperty("transform");
         node.style.removeProperty("opacity");
       });
@@ -868,6 +882,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       cells.filter((cell) => cell.classList.contains("is-missing")).forEach((cell) => {
         cell.querySelectorAll<HTMLElement>(":scope > span, :scope > strong").forEach((node) => {
           node.style.setProperty("animation", "none");
+          node.style.removeProperty("animation-delay");
           node.style.setProperty("transform", "none");
           node.style.setProperty("opacity", "1");
         });
@@ -1000,8 +1015,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
     if (!latestMessage || latestMessage.entry.role !== "ai") return 0;
     const latestAi = latestMessage.entry;
 
-    const answerBlockCount = renderAiMarkdown(latestAi.turn.reply, answerHeading(latestAi.turn)).length;
-    const answerEndDelay = 360 + (answerBlockCount - 1) * 100 + 320;
+    const answerEndDelay = aiAnswerEndDelay(latestAi.turn.reply, answerHeading(latestAi.turn));
     const hasLocationPicks = latestMessage.index === lastCard && Boolean(turn?.locationResolutions?.some((resolution) => resolution.status === "AMBIGUOUS"));
     const summaryDelay = answerEndDelay + (hasLocationPicks ? 420 : 0);
     const contentEndDelay = hasCard(latestAi) ? summaryDelay + 870 : hasLocationPicks ? answerEndDelay + 320 : Math.max(320, answerEndDelay);
@@ -1081,7 +1095,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
               }
 
               const answerBlocks = renderAiMarkdown(message.turn.reply, answerHeading(message.turn));
-              const answerEndDelay = 360 + (answerBlocks.length - 1) * 100 + 320;
+              const answerEndDelay = aiAnswerEndDelay(message.turn.reply, answerHeading(message.turn));
               const hasLocationPicks = index === lastCard && Boolean(turn?.locationResolutions?.some((resolution) => resolution.status === "AMBIGUOUS"));
               const locationDelay = answerEndDelay;
               const summaryDelay = answerEndDelay + (hasLocationPicks ? 420 : 0);
