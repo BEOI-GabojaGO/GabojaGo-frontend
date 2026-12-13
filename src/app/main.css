@@ -216,7 +216,8 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-followup-form textarea{font-size:12px}
 }
 @media(min-width:1200px){
-  .ai-dialog-content{left:50%;right:auto;width:680px;max-width:calc(100% - 60px);transform:translateX(-50%)}
+  .ai-dialog-content{left:0;right:0;width:auto;transform:none}
+  .ai-chat-log{width:680px;max-width:calc(100% - 60px);margin-inline:auto}
   .ai-dialog-footer>.ai-followup-form{width:580px;max-width:100%;margin-inline:auto;transition:background-color .15s,box-shadow .15s,width .28s cubic-bezier(.22,1,.36,1)}
   .ai-dialog-footer:has(.ai-followup-form:hover)>.ai-followup-form,.ai-dialog-footer:has(.ai-followup-form:active)>.ai-followup-form,.ai-dialog-footer:has(.ai-followup-form:focus-within)>.ai-followup-form{width:620px}
 }
