@@ -78,6 +78,8 @@ function answerHeading(turn: Pick<ChatMessageResponse, "intent" | "state" | "mis
   if (hasAny("adults", "children", "infantsInSeat", "infantsOnLap")) return "탑승 인원을 알려주세요";
   if (fields.has("maxBudgetKrw")) return "예산을 알려주세요";
   if (fields.has("tripType")) return "항공권 유형을 알려주세요";
+  // 여행 대화는 조건·상태를 바꾸지 않으므로 상태(확인 대기 등)보다 먼저 본다.
+  if (turn.intent === "TRAVEL_CHAT") return "여행 정보를 알려드릴게요";
   if (turn.intent === "CONFIRM" || turn.state === "AWAITING_CONFIRMATION") return "검색 조건을 확인했어요";
   if (turn.intent === "FLIGHT_SEARCH" || turn.state === "SEARCHING" || turn.state === "RESULTS") return "항공권 후보를 준비했어요";
   if (turn.intent === "CANCEL") return "검색을 취소했어요";
@@ -85,12 +87,44 @@ function answerHeading(turn: Pick<ChatMessageResponse, "intent" | "state" | "mis
   return "여행 조건을 정리했어요";
 }
 
+type AiListLine = { indent: number; ordered: boolean; start: number; text: string };
+
+/**
+ * 들여쓰기로 목록 계층을 만든다. 가장 얕은 줄이 이 단계의 항목이고, 더 들여쓴 줄은 앞 항목의 하위 목록이 된다.
+ * 같은 단계에서 글머리(-·*)와 번호(1.)가 바뀌면 목록을 나눈다.
+ */
+function renderAiList(lines: AiListLine[], keyPrefix: string): ReactNode[] {
+  const base = Math.min(...lines.map((line) => line.indent));
+  const items: { line: AiListLine; children: AiListLine[] }[] = [];
+  lines.forEach((line) => {
+    if (line.indent <= base || !items.length) items.push({ line, children: [] });
+    else items[items.length - 1].children.push(line);
+  });
+
+  const lists: ReactNode[] = [];
+  for (let start = 0; start < items.length; ) {
+    const ordered = items[start].line.ordered;
+    let end = start;
+    while (end < items.length && items[end].line.ordered === ordered) end++;
+    const key = `${keyPrefix}-${start}`;
+    const children = items.slice(start, end).map(({ line, children: nested }, index) => (
+      <li key={`${key}-item-${index}`}>
+        {renderAiInlineMarkdown(line.text)}
+        {nested.length > 0 && renderAiList(nested, `${key}-item-${index}`)}
+      </li>
+    ));
+    const first = items[start].line.start;
+    lists.push(ordered ? <ol key={key} start={first === 1 ? undefined : first}>{children}</ol> : <ul key={key}>{children}</ul>);
+    start = end;
+  }
+  return lists;
+}
+
 function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[] {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
   const output: ReactNode[] = [];
   let paragraph: string[] = [];
-  let listType: "ul" | "ol" | null = null;
-  let listItems: string[] = [];
+  let listLines: AiListLine[] = [];
   let quoteLines: string[] = [];
   let blockIndex = 0;
 
@@ -110,17 +144,9 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
   };
 
   const closeList = () => {
-    if (!listType) return;
-    const items = listItems.map((item, index) => <li key={`item-${index}`}>{renderAiInlineMarkdown(item)}</li>);
-    output.push(
-      listType === "ul" ? (
-        <ul key={`list-${blockIndex++}`}>{items}</ul>
-      ) : (
-        <ol key={`list-${blockIndex++}`}>{items}</ol>
-      ),
-    );
-    listType = null;
-    listItems = [];
+    if (!listLines.length) return;
+    output.push(...renderAiList(listLines, `list-${blockIndex++}`));
+    listLines = [];
   };
 
   const flushQuote = () => {
@@ -132,8 +158,8 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
   lines.forEach((line) => {
     const trimmed = line.trim();
     if (!trimmed) {
+      // 목록은 닫지 않는다. 항목 사이에 빈 줄이 있어도 한 목록으로 묶고, 목록이 아닌 줄이 오면 그때 닫는다.
       flushParagraph();
-      closeList();
       flushQuote();
       return;
     }
@@ -179,17 +205,17 @@ function renderAiMarkdown(source: string, fallbackHeading?: string): ReactNode[]
     }
 
     const unordered = trimmed.match(/^[-*]\s+(.+)$/);
-    const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
-    const listMatch = unordered ?? ordered;
-    if (listMatch) {
+    const ordered = trimmed.match(/^(\d+)[.)]\s+(.+)$/);
+    if (unordered || ordered) {
       flushParagraph();
-      const nextType = unordered ? "ul" : "ol";
-      if (listType !== nextType) {
-        closeList();
-        flushQuote();
-        listType = nextType;
-      }
-      listItems.push(listMatch[1]);
+      flushQuote();
+      // 탭은 4칸으로 센다. 들여쓰기 깊이는 같은 목록 안에서 상대적으로만 쓴다.
+      const indent = line.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length;
+      listLines.push(
+        ordered
+          ? { indent, ordered: true, start: Number(ordered[1]), text: ordered[2] }
+          : { indent, ordered: false, start: 1, text: unordered![1] },
+      );
       return;
     }
 
