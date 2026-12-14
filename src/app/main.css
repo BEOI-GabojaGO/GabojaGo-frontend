@@ -52,7 +52,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 }
 @media(prefers-reduced-motion:reduce){.mbti-option,.mbti-submit{transition:none}}
 
-/* Figma AI Prompt Modal: 740 × 800, with viewport-aware scrolling. */.ai-dialog{position:fixed;inset:0;margin:auto;width:740px;height:800px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:30px 30px 46px;border:0;border-radius:40px;background:#fff;color:#333;box-shadow:0 20px 80px #0003;overflow:hidden}
+/* Desktop AI prompt modal: 1000 × 800, with viewport-aware scrolling. */.ai-dialog{position:fixed;inset:0;margin:auto;width:1000px;height:800px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:30px 30px 46px;border:0;border-radius:40px;background:#fff;color:#333;box-shadow:0 20px 80px #0003;overflow:hidden}
 .ai-dialog[open]{display:flex;flex-direction:column}
 .ai-dialog::backdrop{background:#0009;backdrop-filter:blur(8px)}
 .ai-dialog::-webkit-scrollbar{display:none;width:0;height:0}
@@ -71,7 +71,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 .ai-dialog-content{display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;scrollbar-width:none;padding-bottom:8px}
 .ai-dialog-content::-webkit-scrollbar{display:none;width:0;height:0}
 .ai-dialog-footer{position:relative;z-index:2;flex:none;padding:5px 0;background:linear-gradient(to bottom,#fff3 0%,#fff9 40%,#fff9 100%)}
-.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 16px;border-radius:24px 10px 24px 24px;background:var(--pink);color:#fff;font-size:16px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-user-message{align-self:flex-end;max-width:min(80%,520px);margin-top:0;padding:12px 16px;border-radius:24px 10px 24px 24px;background:#3877FF;color:#fff;font-size:16px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:1200px){.ai-user-message{padding-left:18px;padding-right:18px}}
 .ai-chat-log{display:flex;flex-direction:column;gap:0;margin-top:20px}
 .ai-answer{align-self:stretch;width:100%;max-width:none;margin-top:20px;font-size:16px;line-height:1.6}
@@ -80,6 +80,7 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
 .ai-answer-text h3,.ai-answer-text h4,.ai-answer-text h5{margin:0;color:#222;font-weight:700;line-height:1.35;letter-spacing:-.02em}
 .ai-answer-text h3{font-size:24px}.ai-answer-text h4{font-size:22px}.ai-answer-text h5{font-size:20px}
 .ai-answer-text p{margin:0;color:#444;line-height:1.65}
+.ai-answer-text p>.ai-answer-line{display:block}
 .ai-answer-text ul,.ai-answer-text ol{margin:0;padding-left:22px;color:#444;line-height:1.65}
 /* 목록 기호: Tailwind 초기화(list-style:none)로 번호·글머리가 사라져 답변 영역만 되살린다(2026-12-11). 하위 글머리는 원(◦). */
 .ai-answer-text ul{list-style:disc}.ai-answer-text ol{list-style:decimal}.ai-answer-text li ul{list-style:circle}
@@ -213,6 +214,12 @@ dialog{border:0;border-radius:24px;padding:32px;max-width:540px;width:calc(100% 
   .ai-dialog-header h2{font-size:18px;line-height:24px}
   .ai-trip-summary span{font-size:11px}.ai-trip-summary strong{font-size:14px;line-height:20px}
   .ai-followup-form textarea{font-size:12px}
+}
+@media(min-width:1200px){
+  .ai-dialog-content{left:0;right:0;width:auto;transform:none}
+  .ai-chat-log{width:680px;max-width:calc(100% - 60px);margin-inline:auto}
+  .ai-dialog-footer>.ai-followup-form{width:580px;max-width:100%;margin-inline:auto;transition:background-color .15s,box-shadow .15s,width .28s cubic-bezier(.22,1,.36,1)}
+  .ai-dialog-footer:has(.ai-followup-form:hover)>.ai-followup-form,.ai-dialog-footer:has(.ai-followup-form:active)>.ai-followup-form,.ai-dialog-footer:has(.ai-followup-form:focus-within)>.ai-followup-form{width:620px}
 }
 @media(max-width:374px){
   .ai-trip-summary{grid-template-columns:1fr 1fr;padding:16px;gap:14px 8px}
@@ -461,8 +468,8 @@ footer{position:relative;z-index:3}
 /* 1111 시안: 비활성 검색 버튼도 누를 수 있다(aria-disabled). 누르면 빠진 칸을 강조하거나 켜진 버튼을 깜빡인다(ai-search.tsx onSearchClick). */
 .ai-more-flights[aria-disabled="true"]{background:#eee;color:#aaa;cursor:pointer;box-shadow:none}.ai-more-flights[aria-disabled="true"]:hover,.ai-more-flights[aria-disabled="true"]:active{background:#e7e7e7;color:#999}
 .ai-more-flights.is-scroll-target{animation:ai-more-flights-target 900ms ease-out both}
-.ai-trip-summary>div.is-missing>span{color:var(--pink);animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
-.ai-trip-summary>div.is-missing>strong{color:inherit;animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both}
+.ai-trip-summary>div.is-missing>span{opacity:1!important;color:var(--pink);animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both!important}
+.ai-trip-summary>div.is-missing>strong{opacity:1!important;color:inherit!important;animation:ai-missing-label-bounce 920ms cubic-bezier(.22,1,.36,1) both!important}
 @media(prefers-reduced-motion:reduce){.ai-trip-summary>div.is-missing>span{animation:none!important}.ai-trip-summary>div.is-missing>strong{animation:none!important}.ai-more-flights.is-scroll-target{animation:none}}
 /* 퍼블리싱 원본처럼 답변·조건·항공권·액션 사이의 위 여백을 각 블록이 직접 관리한다. */
 .ai-turn>:is(.ai-flight-list,.ai-location-picks,.ai-dialog-actions){margin-top:20px}
@@ -483,7 +490,7 @@ footer{position:relative;z-index:3}
 
 /* 새 답변은 말풍선·답변 문단·후보·조건·검색 결과·액션 순서대로 드러낸다. */
 .ai-turn.is-revealing>.ai-answer>strong{opacity:0;animation:ai-dialog-content-in 320ms cubic-bezier(.22,1,.36,1) both;will-change:opacity,transform}
-.ai-turn.is-revealing>.ai-answer>.ai-answer-text>*{opacity:0;animation:ai-dialog-content-in 320ms cubic-bezier(.22,1,.36,1) both;will-change:opacity,transform}
+.ai-turn.is-revealing>.ai-answer>.ai-answer-text .ai-answer-line{opacity:0;animation:ai-dialog-content-in 320ms cubic-bezier(.22,1,.36,1) both;will-change:opacity,transform}
 .ai-turn.is-revealing>.ai-trip-summary>div>:is(span,strong){opacity:0;animation:ai-dialog-content-in 320ms cubic-bezier(.22,1,.36,1) both;will-change:opacity,transform}
 .ai-turn.is-revealing>.ai-dialog-actions>:is(.ai-missing-conditions,button){opacity:0;animation:ai-dialog-content-in 320ms cubic-bezier(.22,1,.36,1) both;will-change:opacity,transform}
 .ai-turn.is-new.is-revealing>.ai-flight-list{opacity:1;animation:none}
