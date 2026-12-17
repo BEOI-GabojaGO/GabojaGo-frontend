@@ -306,15 +306,6 @@
   .date-option:hover { box-shadow:0 3px 10px rgba(0,0,0,.07); }
   .date-options-track>.date-separator:first-child { display:none; }
   .date-arrow:disabled { opacity:.55; cursor:default; }
-  @supports selector(::-webkit-scrollbar) { *{scrollbar-width:auto; scrollbar-color:auto}
-  ::-webkit-scrollbar{width:5px; height:5px}
-  ::-webkit-scrollbar-track{background:transparent; border-radius:999px}
-  ::-webkit-scrollbar-thumb{background:#ff385c; border:1px solid transparent; border-radius:999px}
-  ::-webkit-scrollbar-thumb:hover{background:#e31c5a}
-  ::-webkit-scrollbar-corner{background:transparent}; }
-  @media(max-width:599px) {
-    ::-webkit-scrollbar { display:none; width:0; height:0; }
-  }
   .heart-button { -webkit-tap-highlight-color:transparent; }
   .heart-button:focus:not(:focus-visible) { outline:none; box-shadow:none; }
   .airline-logo { display:flex; align-items:center; justify-content:center; overflow:hidden; }
@@ -1569,3 +1560,19 @@ body.search-edit-open { overflow: hidden; }
 .search-edit-field strong.edit-field-place { display: flex; min-width: 0; max-width: 100%; }
 .search-edit-field .edit-field-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-edit-field .edit-field-place .edit-field-code { flex: none; margin-left: .3em; white-space: nowrap; }
+
+/* Flight list brand scrollbar, including the document scroller outside .flight-page. */
+:where(html:has(.flight-page), .flight-page, .flight-page *){scrollbar-color:#ff385c transparent;scrollbar-width:thin}
+@media(min-width:900px){html:has(.flight-page){scrollbar-gutter:stable}}
+@supports selector(::-webkit-scrollbar){
+  :where(html:has(.flight-page), .flight-page, .flight-page *){scrollbar-width:auto;scrollbar-color:auto}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar{width:5px;height:5px}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar-track{background:transparent;border-radius:999px}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar-thumb{background:#ff385c;border:1px solid transparent;border-radius:999px}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar-thumb:hover{background:#e31c5a}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar-corner{background:transparent}
+}
+@media(max-width:599px){
+  :where(html:has(.flight-page), .flight-page, .flight-page *){scrollbar-width:none}
+  :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar{display:none;width:0;height:0}
+}
