@@ -1576,3 +1576,15 @@ body.search-edit-open { overflow: hidden; }
   :where(html:has(.flight-page), .flight-page, .flight-page *){scrollbar-width:none}
   :where(html:has(.flight-page), .flight-page, .flight-page *)::-webkit-scrollbar{display:none;width:0;height:0}
 }
+
+/* Match the published ticket corners in lists and selected flight cards. */
+.flight-page .flight-card,
+.flight-page .flight-list .flight-card,
+.flight-page .selected-section .flight-card,
+.flight-page .final-selection .flight-card{border-radius:8px!important}
+@media(max-width:899px){
+  .flight-page .flight-card,
+  .flight-page .flight-list .flight-card,
+  .flight-page .selected-section .flight-card,
+  .flight-page .final-selection .flight-card{border-radius:6px!important}
+}
