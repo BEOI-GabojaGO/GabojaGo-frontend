@@ -357,6 +357,7 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
   const { notify, toast } = useToast();
   const router = useRouter();
   const headerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const footerTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const missingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const followupErrorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -400,6 +401,8 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
   useEffect(() => () => {
     clearTimeout(followupErrorTimer.current);
     clearTimeout(followupErrorExitTimer.current);
+    clearTimeout(headerTimer.current);
+    clearTimeout(footerTimer.current);
   }, []);
 
   useEffect(() => {
@@ -453,14 +456,28 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
     dialog.addEventListener("animationend", done);
   }
 
-  /** 모바일은 본문을 스크롤하는 동안 헤더를 위로 숨기고, 멈추면 0.4초 뒤 다시 보여 준다(메인 GNB와 같은 방식). */
+  /** 스크롤 중 하단 검색창을 숨기고, 모바일에서는 헤더도 숨겼다가 멈춘 뒤 다시 보여 준다. */
   function onContentScroll() {
     const header = ref.current?.querySelector(".ai-dialog-header");
+    const footer = ref.current?.querySelector(".ai-dialog-footer");
     clearTimeout(headerTimer.current);
-    if (!header) return;
-    if (!matchMedia("(max-width: 699px)").matches || prefersReducedMotion()) return header.classList.remove("is-scroll-hidden");
-    header.classList.add("is-scroll-hidden");
-    headerTimer.current = setTimeout(() => header.classList.remove("is-scroll-hidden"), 400);
+    clearTimeout(footerTimer.current);
+    const reduced = prefersReducedMotion();
+    if (header) {
+      if (matchMedia("(max-width: 699px)").matches && !reduced) {
+        header.classList.add("is-scroll-hidden");
+        headerTimer.current = setTimeout(() => header.classList.remove("is-scroll-hidden"), 400);
+      } else {
+        header.classList.remove("is-scroll-hidden");
+      }
+    }
+    if (!footer) return;
+    if (reduced || footer.contains(document.activeElement)) {
+      footer.classList.remove("is-scroll-hidden");
+      return;
+    }
+    footer.classList.add("is-scroll-hidden");
+    footerTimer.current = setTimeout(() => footer.classList.remove("is-scroll-hidden"), 400);
   }
 
   /** 새 대화 요청 중. 버튼 중복 클릭을 막는다. */
@@ -1051,7 +1068,10 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
       onClose={() => {
         document.documentElement.classList.remove("ai-open");
         document.body.classList.remove("ai-open");
+        clearTimeout(headerTimer.current);
+        clearTimeout(footerTimer.current);
         ref.current?.querySelector(".ai-dialog-header")?.classList.remove("is-scroll-hidden");
+        ref.current?.querySelector(".ai-dialog-footer")?.classList.remove("is-scroll-hidden");
       }}
       onClick={(event) => {
         const startedOnBackdrop = backdropPointerStarted.current;
@@ -1180,7 +1200,10 @@ export function useAiSearch({ onConditionsChange }: { onConditionsChange?: (turn
           <div className="ai-scroll-spacer" aria-hidden="true" />
         </div>
       </div>
-      <div className="ai-dialog-footer">
+      <div className="ai-dialog-footer" onFocusCapture={(event) => {
+        clearTimeout(footerTimer.current);
+        event.currentTarget.classList.remove("is-scroll-hidden");
+      }}>
         <form ref={followupForm} className="ai-followup-form" onSubmit={submitFollowup} noValidate>
           <Img name="imgSparkleIcon.svg" />
           <label className="sr-only" htmlFor="ai-followup-input">
