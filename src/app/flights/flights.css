@@ -1467,14 +1467,21 @@ body.search-edit-open { overflow: hidden; }
 @keyframes date-arrow-nudge-previous{0%{transform:translateX(0)}38%{transform:translateX(-3px)}100%{transform:translateX(0)}}
 
 /* ---------- 11/23 시안(항공권 목록 4-1) ---------- */
+.flight-page .flight-list-loading{display:grid;min-height:360px;place-items:center}
+.flight-page .flight-list-loading .site-loader{position:relative;inset:auto;z-index:auto;min-height:360px;width:100%;padding:0;background:transparent;animation:site-loader-in 200ms ease both}
+@media(max-width:899px){.flight-page .flight-list-loading,.flight-page .flight-list-loading .site-loader{min-height:280px}}
 /* 넓은 화면 맨 위에서는 헤더 배경·그림자 없음(ExploreHeader clearAtTop → is-at-top). */
 @media(min-width:900px){.flight-page .site-header.is-at-top{background:rgba(255,255,255,0);box-shadow:none}}
-/* 카드 차례 등장: 60ms 간격을 카드 순서로(--flight-card-stagger, 10장 넘어도 이어짐). 처음 결과(is-intro)는 0.32초 뒤부터. */
-.flight-page .page-layout.is-intro .flight-list .flight-card{animation:site-content-in 420ms cubic-bezier(.22,1,.36,1) both;animation-delay:calc(320ms + var(--flight-card-stagger,0ms));will-change:opacity,transform}
+/* 첫 결과가 준비되면 첫 카드부터 바로 시작하고, 이후 카드를 60ms 간격으로 띄운다. */
+.flight-page .page-layout.is-intro .flight-list .flight-card{animation:site-content-in 420ms cubic-bezier(.22,1,.36,1) both;animation-delay:var(--flight-card-stagger,0ms);will-change:opacity,transform}
 .flight-page .page-layout.stage-revealing.stage-return .flight-list .flight-card{animation-delay:calc(280ms + var(--flight-card-stagger,0ms))}
-.flight-page .flight-list.filter-revealing .flight-card{animation-delay:var(--flight-card-stagger,0ms)!important}
-/* 처음 결과와 필터 다시 띄우기가 겹치면 처음 결과 지연(0.32초)을 쓴다. */
-.flight-page .page-layout.is-intro .flight-list.filter-revealing .flight-card{animation-delay:calc(320ms + var(--flight-card-stagger,0ms))!important}
+/* 정렬을 연달아 바꿔도 같은 카드의 애니메이션이 이어지지 않도록 두 이름을 번갈아 쓴다. */
+.flight-page .flight-list.filter-revealing .flight-card{animation:flight-filter-reveal-a 420ms cubic-bezier(.22,1,.36,1) both!important;animation-delay:var(--flight-card-stagger,0ms)!important}
+.flight-page .flight-list.filter-revealing[data-reveal-cycle="1"] .flight-card{animation-name:flight-filter-reveal-b!important}
+.flight-page .page-layout.is-intro .flight-list.filter-revealing .flight-card{animation-delay:var(--flight-card-stagger,0ms)!important}
+@keyframes flight-filter-reveal-a{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@keyframes flight-filter-reveal-b{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.flight-page .flight-list.filter-revealing .flight-card,.flight-page .flight-list.filter-revealing[data-reveal-cycle="1"] .flight-card{animation:none!important;will-change:auto}}
 /* 데스크톱 필터: 처음 결과가 나올 때 흐려졌다 나타나고, 1200px 이상은 제목·줄이 차례로(--desktop-filter-item-delay). */
 @media(min-width:900px){.flight-page .page-layout.is-intro .desktop-filter{animation:desktop-filter-fade-in 420ms cubic-bezier(.22,1,.36,1) 180ms both}}
 @media(min-width:1200px){.flight-page .page-layout.is-intro .desktop-filter :is(.filter-group-title,.check-row){animation:desktop-filter-item-in 380ms cubic-bezier(.22,1,.36,1) var(--desktop-filter-item-delay,0ms) both;will-change:opacity,transform}}
