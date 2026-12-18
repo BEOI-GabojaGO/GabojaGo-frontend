@@ -1011,8 +1011,8 @@ export function DateShiftStrip({
                 type="button"
                 aria-pressed={shift === 0}
                 // 지난 날짜로는 검색할 수 없다.
-                disabled={disabled || shift === 0 || outbound < today}
-                onClick={() => onPick(outbound, back)}
+                disabled={disabled || outbound < today}
+                onClick={() => { if (shift !== 0) onPick(outbound, back); }}
               >
                 {stripDay(outbound)} - {stripDay(back)}
               </button>
