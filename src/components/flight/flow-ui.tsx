@@ -6,8 +6,8 @@ import type { SelectedLocations } from "@/lib/flight-types";
 
 /**
  * 메인 화면에서 넘어온 조건이 있으면 한 번만 자동 검색한다.
- * 개발 모드 StrictMode의 이중 실행과 새로고침 재검색으로 SerpApi를 또 부르지 않도록
- * ref로 한 번만 실행하고 주소의 쿼리를 지운다.
+ * 개발 모드 StrictMode에서 한 화면 진입에 검색이 두 번 실행되지 않도록 ref로 막는다.
+ * 검색 조건은 주소에 남겨 새로고침할 때 같은 조건으로 최신 항공편을 다시 조회한다.
  */
 export function useAutoSearchOnce<T>(
   initial: InitialSearch<T> | null | undefined,
@@ -23,7 +23,6 @@ export function useAutoSearchOnce<T>(
   useEffect(() => {
     if (!initial || started.current) return;
     started.current = true;
-    window.history.replaceState(null, "", window.location.pathname);
     void searchRef.current(initial.request, initial.locations);
   }, [initial]);
 }

@@ -5,6 +5,7 @@ import { FLAGS } from "@/lib/flags";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SearchEditDrawer } from "@/components/flight/search-edit-drawer";
+import { SiteLoader } from "@/components/site-loader";
 import { cityName, placeName, placeShortName, TRAVEL_CLASS_OPTIONS } from "@/components/flight/search-condition-fields";
 import { prefersReducedMotion } from "@/components/main/main-ui";
 import { loginHref } from "@/lib/auth-client";
@@ -117,7 +118,8 @@ const logoOf = (option: FlightOption) => option.airlineLogo ?? option.segments[0
 
 /** 카드마다 차례 지연(60ms 간격)을 CSS 변수로 단다. 10장을 넘어도 이어진다(11/23 시안 --flight-card-stagger). */
 function staggerCards(root: Element) {
-  root.querySelectorAll<HTMLElement>(".flight-list > .flight-card").forEach((card, index) => card.style.setProperty("--flight-card-stagger", `${index * 60}ms`));
+  const list = root.matches(".flight-list") ? root : root.querySelector(".flight-list");
+  list?.querySelectorAll<HTMLElement>(":scope > .flight-card").forEach((card, index) => card.style.setProperty("--flight-card-stagger", `${index * 60}ms`));
 }
 
 function FilterGroups({
@@ -277,9 +279,18 @@ export function SortMenu<T extends string>({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [triggerPressed, setTriggerPressed] = useState(false);
+  const [pressedOption, setPressedOption] = useState<T | null>(null);
   const control = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const optionPointer = useRef({ active: false, cancelled: false });
   const current = options.find((option) => option.value === value) ?? options[0];
+
+  function chooseOption(next: T) {
+    onChange(next);
+    setOpen(false);
+    trigger.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -295,7 +306,7 @@ export function SortMenu<T extends string>({
   return (
     <div
       ref={control}
-      className={`sort-control ${className}${open ? " is-open" : ""}`}
+      className={`sort-control ${className}${open ? " is-open" : ""}${triggerPressed ? " is-pressed" : ""}`}
       data-sort-menu
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
       onKeyDown={(event) => {
@@ -312,6 +323,14 @@ export function SortMenu<T extends string>({
         aria-expanded={open}
         aria-label={`정렬 기준: ${current.label}`}
         disabled={disabled}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          setTriggerPressed(true);
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={() => setTriggerPressed(false)}
+        onPointerCancel={() => setTriggerPressed(false)}
+        onLostPointerCapture={() => setTriggerPressed(false)}
         onClick={() => setOpen(!open)}
       >
         <span className="sort-label">{current.label}</span>
@@ -321,18 +340,50 @@ export function SortMenu<T extends string>({
         {options.map((option) => (
           <button
             key={option.value}
-            className={`sort-option${option.value === value ? " is-active" : ""}`}
+            className={`sort-option${option.value === value ? " is-active" : ""}${pressedOption === option.value ? " is-pressed" : ""}`}
             type="button"
             role="option"
             aria-selected={option.value === value}
             tabIndex={open ? 0 : -1}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              optionPointer.current = { active: true, cancelled: false };
+              setPressedOption(option.value);
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!optionPointer.current.active) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) return;
+              optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onPointerUp={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onPointerCancel={() => {
+              optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onLostPointerCapture={() => setPressedOption(null)}
             onClick={() => {
-              onChange(option.value);
-              setOpen(false);
-              trigger.current?.focus();
+              const { active, cancelled } = optionPointer.current;
+              optionPointer.current = { active: false, cancelled: false };
+              if (active && cancelled) return;
+              if (!active) {
+                setPressedOption(option.value);
+                window.setTimeout(() => {
+                  setPressedOption(null);
+                  chooseOption(option.value);
+                }, 120);
+                return;
+              }
+              chooseOption(option.value);
             }}
           >
-            {option.label}
+            <span className="sort-option-label">{option.label}</span>
           </button>
         ))}
       </div>
@@ -726,32 +777,34 @@ export function FlightListLayout({
 
   // 필터·정렬을 바꾸면 결과 카드를 차례로 다시 띄운다(시안 playFilterReveal, 1.5초).
   const firstFilter = useRef(true);
-  useEffect(() => {
+  const revealCycle = useRef(0);
+  useLayoutEffect(() => {
     if (firstFilter.current) {
       firstFilter.current = false;
       return;
     }
     const list = layout.current?.querySelector(".flight-list");
     if (!list) return;
+    revealCycle.current = 1 - revealCycle.current;
     list.classList.remove("filter-revealing");
     staggerCards(list);
+    (list as HTMLElement).dataset.revealCycle = String(revealCycle.current);
     void (list as HTMLElement).offsetWidth;
     list.classList.add("filter-revealing");
-    const timer = setTimeout(() => list.classList.remove("filter-revealing"), 1500);
+    const cardCount = list.querySelectorAll(":scope > .flight-card").length;
+    const timer = setTimeout(() => list.classList.remove("filter-revealing"), Math.max(1500, (cardCount - 1) * 60 + 420));
     return () => clearTimeout(timer);
   }, [filter.filter, filter.sort]);
-  // 결과가 처음 나오면 한 번만 카드·데스크톱 필터를 차례로 띄운다(11/23 시안 content-revealing, 1.6초).
-  const introDone = useRef(false);
+  // 첫 결과를 그리는 시점부터 등장 클래스를 적용해 카드가 먼저 보이는 프레임을 없앤다.
+  const [introVisible, setIntroVisible] = useState(true);
   const hasOptions = (options?.length ?? 0) > 0;
   useLayoutEffect(() => {
     const element = layout.current;
-    if (introDone.current || !hasOptions || !element) return;
-    introDone.current = true;
-    staggerCards(element);
-    element.classList.add("is-intro");
-    const timer = setTimeout(() => element.classList.remove("is-intro"), 1600);
+    if (!hasOptions || !introVisible || !element) return;
+    const cardCount = element.querySelectorAll(".flight-list > .flight-card").length;
+    const timer = setTimeout(() => setIntroVisible(false), Math.max(1600, (cardCount - 1) * 60 + 420));
     return () => clearTimeout(timer);
-  }, [hasOptions]);
+  }, [hasOptions, introVisible]);
   const route = `${placeLabel(locations.origin)} → ${placeLabel(locations.destination)}`;
   const divider = (
     <span className="query-divider" aria-hidden="true">
@@ -786,7 +839,7 @@ export function FlightListLayout({
         </div>
       </section>
 
-      <main ref={layout} className="page-layout">
+      <main ref={layout} className={`page-layout${hasOptions && introVisible ? " is-intro" : ""}`}>
         {/* 모바일 요약: 경로·왕복 / 날짜 / 인원·좌석 3줄(1105 시안). */}
         <button className="mobile-summary" type="button" aria-label="검색 조건 수정" onClick={onEdit}>
           <span className="summary-topline">
@@ -853,7 +906,7 @@ function Place({ option }: { option: LocationOption }) {
   );
 }
 
-export function RouteHeading({ from, to, leg, filter }: { from: LocationOption; to: LocationOption; leg: string; filter: FlightFilter }) {
+export function RouteHeading({ from, to, leg, filter, disabled = false }: { from: LocationOption; to: LocationOption; leg: string; filter: FlightFilter; disabled?: boolean }) {
   return (
     <div className="results-heading">
       <h1 className="route-title">
@@ -862,7 +915,15 @@ export function RouteHeading({ from, to, leg, filter }: { from: LocationOption; 
         <Place option={to} />
         <span className="leg">{leg}</span>
       </h1>
-      <SortMenu options={SORT_OPTIONS} value={filter.sort} onChange={filter.setSort} className="desktop-sort" />
+      <SortMenu options={SORT_OPTIONS} value={filter.sort} onChange={filter.setSort} className="desktop-sort" disabled={disabled} />
+    </div>
+  );
+}
+
+export function FlightListLoading() {
+  return (
+    <div className="flight-list-loading">
+      <SiteLoader busy label="항공권 목록을 불러오는 중" />
     </div>
   );
 }
@@ -950,8 +1011,8 @@ export function DateShiftStrip({
                 type="button"
                 aria-pressed={shift === 0}
                 // 지난 날짜로는 검색할 수 없다.
-                disabled={disabled || shift === 0 || outbound < today}
-                onClick={() => onPick(outbound, back)}
+                disabled={disabled || outbound < today}
+                onClick={() => { if (shift !== 0) onPick(outbound, back); }}
               >
                 {stripDay(outbound)} - {stripDay(back)}
               </button>
@@ -1103,6 +1164,7 @@ export function FinalSelection({
 
 export function FlightCard({
   option,
+  revealIndex,
   priceSuffix,
   onSelect,
   disabled = false,
@@ -1111,6 +1173,8 @@ export function FlightCard({
   hidePrice = false,
 }: {
   option: FlightOption;
+  /** 목록에서의 현재 순서. 첫 렌더부터 등장 애니메이션의 지연 시간을 정한다. */
+  revealIndex?: number;
   priceSuffix?: string;
   /** 편별 가격이 없는 경우(AI 왕복 조합의 가는편) 가격 칸을 비운다. */
   hidePrice?: boolean;
@@ -1135,7 +1199,12 @@ export function FlightCard({
     : {};
 
   return (
-    <article className={`flight-card${chosen ? " is-chosen" : ""}`} aria-label={`${airlines} ${first?.departure?.localTime ?? ""} 출발`} {...interactive}>
+    <article
+      className={`flight-card${chosen ? " is-chosen" : ""}`}
+      style={revealIndex == null ? undefined : { "--flight-card-stagger": `${revealIndex * 60}ms` } as CSSProperties}
+      aria-label={`${airlines} ${first?.departure?.localTime ?? ""} 출발`}
+      {...interactive}
+    >
       <span className="airline">
         {logo ? (
           <span className="airline-logo">

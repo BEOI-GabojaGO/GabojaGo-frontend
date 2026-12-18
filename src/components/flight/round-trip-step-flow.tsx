@@ -9,6 +9,7 @@ import {
   FlightCard,
   FlightHeart,
   FlightListLayout,
+  FlightListLoading,
   ListAlert,
   DateShiftStrip,
   passengersOf,
@@ -21,7 +22,7 @@ import { cityName } from "@/components/flight/search-condition-fields";
 import { useToast } from "@/components/main/main-ui";
 import { SiteLoader } from "@/components/site-loader";
 import { FLIGHT_SEARCH_NOT_FOUND, postJson, requestJson } from "@/lib/flight-client";
-import type { InitialSearch } from "@/lib/flight-search-params";
+import { toSearchQuery, type InitialSearch } from "@/lib/flight-search-params";
 import type {
   FlightOption,
   FlightSearchRequest,
@@ -88,12 +89,14 @@ export function RoundTripStepFlow({ initial }: { initial: InitialSearch<FlightSe
   /** 일정 띠: 같은 박수로 날짜만 옮겨 새로 검색한다. 결과가 올 때까지 기존 목록을 보여 준다. */
   function changeDates(outboundDate: string, returnDate: string) {
     if (!request || !locations) return;
+    const nextRequest = { ...request, outboundDate, returnDate };
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${toSearchQuery(nextRequest, locations)}`);
     setOutbound(null);
     setInbound(null);
     setReturnsByOutbound({});
     setExpired(false);
     notify("새 일정으로 다시 검색합니다.");
-    void runSearch({ ...request, outboundDate, returnDate }, locations);
+    void runSearch(nextRequest, locations);
   }
 
   async function selectOutbound(option: FlightOption) {
@@ -160,7 +163,16 @@ export function RoundTripStepFlow({ initial }: { initial: InitialSearch<FlightSe
     );
   }
 
-  if (!search || !request || !locations) return loader || null;
+  if (!request || !locations) return null;
+  if (!search && !error) {
+    return (
+      <FlightListLayout request={request} locations={locations} filter={filter} airlines={[]} legs={["outbound"]} locked>
+        <RouteHeading from={locations.origin} to={locations.destination} leg="가는편" filter={filter} disabled />
+        <FlightListLoading />
+      </FlightListLayout>
+    );
+  }
+  if (!search) return null;
 
   const returns = outbound ? returnsByOutbound[outbound.id] : undefined;
   const source = outbound ? returns : search.outbounds;
@@ -262,11 +274,12 @@ export function RoundTripStepFlow({ initial }: { initial: InitialSearch<FlightSe
                   : "조건에 맞는 직항 가는편이 없습니다."}
             </p>
           )}
-          {list.map((option) =>
+          {list.map((option, index) =>
             outbound ? (
               <FlightCard
                 key={option.id}
                 option={option}
+                revealIndex={index}
                 chosen={inbound?.id === option.id}
                 onSelect={() => {
                   setInbound(option);
@@ -285,6 +298,7 @@ export function RoundTripStepFlow({ initial }: { initial: InitialSearch<FlightSe
               <FlightCard
                 key={option.id}
                 option={option}
+                revealIndex={index}
                 priceSuffix="부터"
                 disabled={pending}
                 onSelect={() => void selectOutbound(option)}
