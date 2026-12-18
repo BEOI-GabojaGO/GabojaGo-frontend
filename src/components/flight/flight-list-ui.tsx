@@ -117,7 +117,8 @@ const logoOf = (option: FlightOption) => option.airlineLogo ?? option.segments[0
 
 /** 카드마다 차례 지연(60ms 간격)을 CSS 변수로 단다. 10장을 넘어도 이어진다(11/23 시안 --flight-card-stagger). */
 function staggerCards(root: Element) {
-  root.querySelectorAll<HTMLElement>(".flight-list > .flight-card").forEach((card, index) => card.style.setProperty("--flight-card-stagger", `${index * 60}ms`));
+  const list = root.matches(".flight-list") ? root : root.querySelector(".flight-list");
+  list?.querySelectorAll<HTMLElement>(":scope > .flight-card").forEach((card, index) => card.style.setProperty("--flight-card-stagger", `${index * 60}ms`));
 }
 
 function FilterGroups({
@@ -277,9 +278,18 @@ export function SortMenu<T extends string>({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [triggerPressed, setTriggerPressed] = useState(false);
+  const [pressedOption, setPressedOption] = useState<T | null>(null);
   const control = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const optionPointer = useRef({ active: false, cancelled: false });
   const current = options.find((option) => option.value === value) ?? options[0];
+
+  function chooseOption(next: T) {
+    onChange(next);
+    setOpen(false);
+    trigger.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -295,7 +305,7 @@ export function SortMenu<T extends string>({
   return (
     <div
       ref={control}
-      className={`sort-control ${className}${open ? " is-open" : ""}`}
+      className={`sort-control ${className}${open ? " is-open" : ""}${triggerPressed ? " is-pressed" : ""}`}
       data-sort-menu
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
       onKeyDown={(event) => {
@@ -312,6 +322,14 @@ export function SortMenu<T extends string>({
         aria-expanded={open}
         aria-label={`정렬 기준: ${current.label}`}
         disabled={disabled}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          setTriggerPressed(true);
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={() => setTriggerPressed(false)}
+        onPointerCancel={() => setTriggerPressed(false)}
+        onLostPointerCapture={() => setTriggerPressed(false)}
         onClick={() => setOpen(!open)}
       >
         <span className="sort-label">{current.label}</span>
@@ -321,18 +339,50 @@ export function SortMenu<T extends string>({
         {options.map((option) => (
           <button
             key={option.value}
-            className={`sort-option${option.value === value ? " is-active" : ""}`}
+            className={`sort-option${option.value === value ? " is-active" : ""}${pressedOption === option.value ? " is-pressed" : ""}`}
             type="button"
             role="option"
             aria-selected={option.value === value}
             tabIndex={open ? 0 : -1}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              optionPointer.current = { active: true, cancelled: false };
+              setPressedOption(option.value);
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!optionPointer.current.active) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) return;
+              optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onPointerUp={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onPointerCancel={() => {
+              optionPointer.current.cancelled = true;
+              setPressedOption(null);
+            }}
+            onLostPointerCapture={() => setPressedOption(null)}
             onClick={() => {
-              onChange(option.value);
-              setOpen(false);
-              trigger.current?.focus();
+              const { active, cancelled } = optionPointer.current;
+              optionPointer.current = { active: false, cancelled: false };
+              if (active && cancelled) return;
+              if (!active) {
+                setPressedOption(option.value);
+                window.setTimeout(() => {
+                  setPressedOption(null);
+                  chooseOption(option.value);
+                }, 120);
+                return;
+              }
+              chooseOption(option.value);
             }}
           >
-            {option.label}
+            <span className="sort-option-label">{option.label}</span>
           </button>
         ))}
       </div>
@@ -726,7 +776,7 @@ export function FlightListLayout({
 
   // 필터·정렬을 바꾸면 결과 카드를 차례로 다시 띄운다(시안 playFilterReveal, 1.5초).
   const firstFilter = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (firstFilter.current) {
       firstFilter.current = false;
       return;
