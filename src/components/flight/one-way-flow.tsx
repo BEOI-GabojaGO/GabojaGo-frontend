@@ -9,6 +9,7 @@ import {
   FlightCard,
   FlightHeart,
   FlightListLayout,
+  FlightListLoading,
   ListAlert,
   passengersOf,
   RouteHeading,
@@ -16,7 +17,6 @@ import {
 } from "@/components/flight/flight-list-ui";
 import { useAutoSearchOnce } from "@/components/flight/flow-ui";
 import { useToast } from "@/components/main/main-ui";
-import { SiteLoader } from "@/components/site-loader";
 import { postJson } from "@/lib/flight-client";
 import type { InitialSearch } from "@/lib/flight-search-params";
 import type {
@@ -77,8 +77,17 @@ export function OneWayFlow({ initial }: { initial: InitialSearch<OneWaySearchReq
 
   useAutoSearchOnce(initial, runSearch);
 
-  // 첫 렌더는 자동 검색 effect보다 먼저라 pending이 아직 false다. 그때도 로더를 보인다.
-  if (pending || (!search && !error)) return <SiteLoader busy label="항공편을 찾는 중" />;
+  if (!request || !locations) return null;
+
+  // 새로고침 직후에도 검색 조건과 목록 자리를 먼저 보여 주고, API 응답 전에는 목록 안에서 로딩한다.
+  if (pending || (!search && !error)) {
+    return (
+      <FlightListLayout request={request} locations={locations} filter={filter} airlines={[]} legs={["outbound"]} locked>
+        <RouteHeading from={locations.origin} to={locations.destination} leg="편도" filter={filter} disabled />
+        <FlightListLoading />
+      </FlightListLayout>
+    );
+  }
 
   // 검색이 실패해도 디자인된 목록 화면(조건 바 유지)에 오류와 "다시 검색하기"를 보여 준다.
   if (!search && request && locations && error) {
@@ -99,7 +108,7 @@ export function OneWayFlow({ initial }: { initial: InitialSearch<OneWaySearchReq
     );
   }
 
-  if (!search || !request || !locations) return null;
+  if (!search) return null;
 
   const list = filter.apply(search.flights, "outbound");
 
@@ -152,10 +161,11 @@ export function OneWayFlow({ initial }: { initial: InitialSearch<OneWaySearchReq
                       : "조건에 맞는 항공편이 없습니다."}
                 </p>
               )}
-              {list.map((flight) => (
+              {list.map((flight, index) => (
                 <FlightCard
                   key={flight.id}
                   option={flight}
+                  revealIndex={index}
                   onSelect={() => setSelected(flight)}
                   heart={
                     <FlightHeart
