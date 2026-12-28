@@ -2,11 +2,78 @@
 
 import { useEffect, useRef, useState } from "react";
 
+type CommentSort = "newest" | "popular" | "replies";
+
+type DemoComment = {
+  id: number;
+  author: string;
+  date: string;
+  createdAt: number;
+  message: string;
+  likes: number;
+  replies: number;
+};
+
+const DEMO_COMMENTS: DemoComment[] = [
+  {
+    id: 1,
+    author: "파도타는 고래",
+    date: "방금 전",
+    createdAt: 4,
+    message: "여행지를 찾을 때 예산과 일정을 함께 입력할 수 있어 편했어요. 항공권 결과도 한눈에 비교할 수 있어 좋았습니다!",
+    likes: 12,
+    replies: 3,
+  },
+  {
+    id: 2,
+    author: "노란 풍선",
+    date: "1시간 전",
+    createdAt: 3,
+    message: "둘러보기에서 나라별 여행지를 발견하는 재미가 있네요. 다음 여행은 추천해준 곳으로 가보고 싶어요 ✈️",
+    likes: 8,
+    replies: 1,
+  },
+  {
+    id: 3,
+    author: "익명의 여행자",
+    date: "어제",
+    createdAt: 2,
+    message: "모바일에서도 날짜를 고르고 조건을 수정하는 흐름이 자연스러웠어요. 저장한 항공권을 다시 볼 수 있는 점도 마음에 들어요.",
+    likes: 5,
+    replies: 2,
+  },
+  {
+    id: 4,
+    author: "작은 나침반",
+    date: "2일 전",
+    createdAt: 1,
+    message: "여행 계획을 세우기 시작할 때 어디부터 찾아볼지 막막했는데, 가볍게 둘러보기 좋아요!",
+    likes: 3,
+    replies: 0,
+  },
+];
+
 export function CommentLauncher() {
   const [isOpen, setIsOpen] = useState(false);
+  const [sortOrder, setSortOrder] = useState<CommentSort>("newest");
+  const [likedCommentIds, setLikedCommentIds] = useState<Set<number>>(() => new Set());
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const sortedComments = [...DEMO_COMMENTS].sort((first, second) => {
+    if (sortOrder === "popular") {
+      const popularity =
+        second.likes + Number(likedCommentIds.has(second.id)) -
+        (first.likes + Number(likedCommentIds.has(first.id)));
+      if (popularity !== 0) return popularity;
+    }
+
+    if (sortOrder === "replies" && second.replies !== first.replies) {
+      return second.replies - first.replies;
+    }
+
+    return second.createdAt - first.createdAt;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -106,12 +173,70 @@ export function CommentLauncher() {
           </button>
         </header>
         <div className="comment-panel-content">
-          <div className="comment-intro">
-            <h3>다른 여행자들의<br />경험과 의견을 나누어요. ✈️</h3>
-            <p>가보자GO 웹사이트를 둘러본 후 의견, 생각, 감정을 남겨주세요.</p>
-          </div>
-          <div className="comment-empty" role="status">
-            아직 등록된 코멘트가 없습니다.
+          <div className="comment-list-scroll" role="region" aria-label="댓글 목록">
+            <div className="comment-intro">
+              <h3>다른 여행자들의<br />경험과 의견을 나누어요. ✈️</h3>
+              <p>가보자GO 웹사이트를 둘러본 후 의견, 생각, 감정을 남겨주세요.</p>
+            </div>
+            <div className="comment-toolbar">
+              <p>전체 <strong>{DEMO_COMMENTS.length}</strong></p>
+              <label className="comment-sort-label" htmlFor="comment-sort">댓글 정렬</label>
+              <select
+                id="comment-sort"
+                className="comment-sort"
+                value={sortOrder}
+                onChange={(event) => setSortOrder(event.target.value as CommentSort)}
+              >
+                <option value="newest">최신순</option>
+                <option value="popular">공감순</option>
+                <option value="replies">답글순</option>
+              </select>
+            </div>
+            <div className="comment-list" aria-live="polite">
+              {sortedComments.map((comment) => {
+                const isLiked = likedCommentIds.has(comment.id);
+                return (
+                  <article className="comment-item" key={comment.id}>
+                    <div className="comment-avatar" aria-hidden="true">
+                      {comment.author.slice(0, 1)}
+                    </div>
+                    <div className="comment-item-main">
+                      <div className="comment-item-top">
+                        <div className="comment-text-stack">
+                          <strong className="comment-author">{comment.author}</strong>
+                          <time className="comment-date">{comment.date}</time>
+                        </div>
+                      </div>
+                      <p className="comment-item-content">{comment.message}</p>
+                      <div className="comment-item-bottom">
+                        <span className="comment-reply-count">
+                          답글 {comment.replies > 0 ? comment.replies : "없음"}
+                        </span>
+                        <button
+                          className={`comment-like${isLiked ? " is-liked" : ""}`}
+                          type="button"
+                          aria-pressed={isLiked}
+                          aria-label={`${comment.author} 댓글 공감 ${comment.likes + Number(isLiked)}개${isLiked ? ", 공감 취소" : ", 공감하기"}`}
+                          onClick={() => {
+                            setLikedCommentIds((current) => {
+                              const next = new Set(current);
+                              if (next.has(comment.id)) next.delete(comment.id);
+                              else next.add(comment.id);
+                              return next;
+                            });
+                          }}
+                        >
+                          <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M10 17s-6.5-3.8-6.5-8.3A3.7 3.7 0 0 1 10 6.4a3.7 3.7 0 0 1 6.5 2.3C16.5 13.2 10 17 10 17Z" />
+                          </svg>
+                          <strong>{comment.likes + Number(isLiked)}</strong>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </div>
       </aside>
