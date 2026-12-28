@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { CommentLauncher } from "@/components/comment-launcher";
 import { RouteTransitionLoader } from "@/components/route-transition-loader";
 import { SiteLoader } from "@/components/site-loader";
 import "./globals.css";
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteLoader label="가보자GO 페이지를 불러오는 중" />
         <RouteTransitionLoader />
         {children}
+        <CommentLauncher />
       </body>
     </html>
   );

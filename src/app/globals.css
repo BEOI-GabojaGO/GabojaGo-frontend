@@ -22,6 +22,100 @@ body {
   font-family: Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 }
 
+.comment-launcher {
+  position: fixed;
+  right: 60px;
+  bottom: 60px;
+  z-index: 45;
+  display: flex;
+  width: 123px;
+  height: 56px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 16px 24px;
+  border: 0;
+  border-radius: 30px;
+  background: #111;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    width 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
+}
+
+.comment-launcher-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: currentColor;
+}
+
+.comment-launcher-arrow {
+  position: absolute;
+  top: 50%;
+  right: 26px;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+  opacity: 0;
+  transform: translate(-5px, -50%);
+  transition:
+    opacity 160ms ease,
+    transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 600px) and (hover: hover) {
+  .comment-launcher:is(:hover, :focus-visible) {
+    width: 161px;
+    height: 64px;
+    padding: 20px 26px 20px 34px;
+  }
+
+  .comment-launcher:is(:hover, :focus-visible) .comment-launcher-arrow {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+.comment-launcher:focus-visible {
+  outline: 3px solid #ff385c;
+  outline-offset: 4px;
+}
+
+@media (max-width: 599px) {
+  .comment-launcher {
+    right: 20px;
+    bottom: 30px;
+    width: 48px;
+    height: 48px;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .comment-launcher > span,
+  .comment-launcher-arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-launcher,
+  .comment-launcher-arrow {
+    transition: none;
+  }
+}
+
 /* 로딩 중에도 둘러보기 상세페이지 뒤로 기본 파란 배경이 비치지 않게 한다. */
 html:has(.explore-page),
 body:has(.explore-page) {
