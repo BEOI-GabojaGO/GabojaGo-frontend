@@ -947,6 +947,10 @@ input {
   flex: none;
 }
 
+.comment-back img {
+  height: auto;
+}
+
 .comment-panel-heading {
   position: relative;
 }
