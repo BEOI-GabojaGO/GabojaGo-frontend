@@ -1238,6 +1238,7 @@ input {
 
 .comment-item-bottom {
   min-height: 22px;
+  color: #333;
   font-size: 14px;
   line-height: 1.6;
 }
@@ -1550,10 +1551,20 @@ input {
 
 .comment-reply-footer {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
+  gap: 12px;
   color: #888;
   font-size: 12px;
+}
+
+.comment-reply-footer .comment-reply-count-text {
+  position: static;
+  flex: none;
+  color: #333;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: normal;
 }
 
 .comment-reply-send {
@@ -2113,7 +2124,7 @@ input {
 /* Comment drawer parity: custom list scrollbar, scroll-aware footer, and thread menus. */
 .comment-list-scroll{scrollbar-width:none;-ms-overflow-style:none}
 .comment-list-scroll::-webkit-scrollbar{display:none;width:0;height:0}
-.comment-list-scroll-track{display:none;position:absolute;top:4px;right:3px;bottom:96px;width:5px;z-index:22;pointer-events:none}
+.comment-list-scroll-track{display:none;position:absolute;top:4px;right:0;bottom:96px;width:5px;z-index:22;pointer-events:none}
 .comment-list-scroll-track.has-scroll{display:block}
 .comment-list-scroll-thumb{position:absolute;top:0;left:0;width:100%;border-radius:999px;background:#ff385c}
 .comment-panel-content .comment-panel-footer{transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 420ms cubic-bezier(.22,1,.36,1)}
@@ -2137,15 +2148,25 @@ input {
 .comment-thread-message{margin:0;font-size:14px;line-height:1.6;color:#333;white-space:pre-wrap;overflow-wrap:anywhere}
 .comment-thread-date{font-size:12px;line-height:1.6;color:#888}
 .comment-thread-actions{display:flex;justify-content:flex-end}
-.comment-thread-like{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:#333;font-size:14px;line-height:1.6;cursor:pointer}
+.comment-thread-like{display:inline-flex;align-items:center;gap:2px;padding:0;border:0;background:none;color:#333;font-size:14px;line-height:1.6;cursor:pointer}
 .comment-thread-like:hover{color:#ff385c}
 .comment-thread-like img{width:20px;height:20px}
 .comment-thread .comment-reply-form{position:relative;display:flex;flex-direction:column;gap:10px;margin:0;padding:16px;border:1px solid #0000001a;border-radius:6px;background:#f6f6f6;transition:background-color 180ms ease,border-color 180ms ease}
-.comment-thread .comment-reply-form:focus-within{background:#fff;border-color:#aaa}
+.comment-thread .comment-reply-form:focus-within,.comment-thread .comment-reply-form.has-text{background:#fff;border-color:#aaa}
+@media(hover:hover){.comment-thread .comment-reply-form:hover{background:#fff}}
 .comment-thread .comment-reply-input{display:block;width:100%;height:44px;min-height:44px;max-height:180px;padding:0 28px 0 0;border:0;outline:0;resize:none;background:transparent;color:#333;font:inherit;font-size:14px;line-height:24px}
-.comment-thread .comment-reply-send{align-self:flex-end;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:16px;background:#ff385c;color:#fff;cursor:pointer}
+.comment-thread .comment-reply-send{display:flex;visibility:visible;opacity:1;align-self:flex-end;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;flex:none;margin:0;padding:0;border:0;border-radius:12px;background:#ff385c;color:#fff;cursor:pointer;transition:background-color 180ms ease}
 .comment-thread .comment-reply-send:disabled{background:#ccc;cursor:default}
-@media(max-width:599px){.comment-list-scroll-track{right:2px;bottom:88px}.comment-more-control{margin:-5px}}
+.comment-thread .comment-reply-send[aria-disabled="true"]{background:#ccc;cursor:default}
+.comment-thread .comment-reply-send:not([aria-disabled="true"]):hover{background:#e31c5a}
+.comment-thread .comment-reply-send[aria-disabled="true"]:hover{background:#ccc}
+.comment-thread .comment-reply-send:not([aria-disabled="true"]):active{background:#c8104f}
+.comment-thread .comment-reply-send[aria-disabled="true"]:active{background:#ccc}
+.comment-thread .comment-reply-footer{display:flex;min-height:36px;align-items:flex-end;justify-content:space-between;gap:12px}
+.comment-thread .comment-reply-send{position:static;visibility:visible;opacity:1;transform:none}
+.comment-item-main > .comment-thread:has(> .comment-replies:first-child){margin-top:12px}
+.comment-item-main > .comment-thread:has(> .comment-reply-composer){margin-top:4px;row-gap:20px}
+@media(max-width:599px){.comment-list-scroll-track{right:0;bottom:88px}.comment-more-control{margin:-5px}}
 @media(prefers-reduced-motion:reduce){.comment-panel-content .comment-panel-footer,.comment-more,.comment-reply-count-chevron,.comment-thread .comment-reply-form{transition:none!important}}
 .comment-compose-view .comment-compose-footer{transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 420ms cubic-bezier(.22,1,.36,1)}
 .comment-compose-view .comment-compose-footer.is-scroll-hidden{transform:translateY(100%);opacity:0;pointer-events:none}
@@ -2158,10 +2179,8 @@ input {
 .comment-thread .comment-reply-form{position:relative}
 .comment-thread .comment-reply-form.has-error{background:#fff;border-color:#ff385c}
 .comment-thread .comment-reply-form.has-error .comment-reply-input{color:#333}
-.comment-thread .comment-reply-send[aria-disabled="true"]{background:#ccc;cursor:default}
-.comment-thread .comment-reply-send[aria-disabled="true"] img{opacity:.5}
-.comment-thread .comment-reply-send img{display:block;width:20px;height:20px}
-.comment-thread .comment-reply-clear{font-size:0;background:transparent url('/comment/compose-clear.svg') center/20px 20px no-repeat}
+.comment-thread .comment-reply-send img{display:block;width:16px;height:16px;opacity:1}
+.comment-thread .comment-reply-clear{position:absolute;top:16px;right:16px;display:block;width:20px;height:20px;margin:0;padding:0;border:0;font-size:0;background:transparent url('/comment/compose-clear.svg') center/20px 20px no-repeat;cursor:pointer}
 .comment-thread .comment-reply-clear[hidden]{display:none!important}
 .comment-panel-content .comment-panel-footer.is-return-pending{opacity:0;transform:translateY(12px);transition:none;pointer-events:none}
 .comment-panel-content .comment-panel-footer.is-return-pending .comment-primary{pointer-events:none}

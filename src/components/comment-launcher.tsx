@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
+import { Fragment, type CSSProperties, type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { Img } from "@/components/main/main-ui";
 
 type CommentSort = "newest" | "popular" | "replies";
 type CommentView = "list" | "compose";
@@ -169,6 +170,7 @@ export function CommentLauncher() {
   const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
   const [replyError, setReplyError] = useState(false);
   const [expandedCommentIds, setExpandedCommentIds] = useState<Set<number>>(() => new Set([1]));
+  const [closingThreadIds, setClosingThreadIds] = useState<Set<number>>(() => new Set());
   const [openMoreMenuId, setOpenMoreMenuId] = useState<number | null>(null);
   const [deletedCommentIds, setDeletedCommentIds] = useState<Set<number>>(() => new Set());
   const [editedComments, setEditedComments] = useState<Record<number, Partial<DemoComment>>>({});
@@ -191,6 +193,8 @@ export function CommentLauncher() {
   const nicknameRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const commentListScrollRef = useRef<HTMLDivElement>(null);
+  const commentThreadRefs = useRef(new Map<number, HTMLDivElement>());
+  const commentThreadMotions = useRef(new Map<number, Animation>());
   const commentListTrackRef = useRef<HTMLDivElement>(null);
   const commentListThumbRef = useRef<HTMLSpanElement>(null);
   const commentListFooterRef = useRef<HTMLDivElement>(null);
@@ -399,14 +403,9 @@ export function CommentLauncher() {
     if (isOpen && activeReplyId !== null) replyInputRef.current?.focus();
   }, [activeReplyId, isOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activeReplyId === null) return;
-    const field = replyInputRef.current;
-    if (!field) return;
-    const observer = new ResizeObserver(syncReplyScroll);
-    observer.observe(field);
     syncReplyScroll();
-    return () => observer.disconnect();
   }, [activeReplyId, replyDraft]);
 
   function resetCommentMessageHeight() {
@@ -546,18 +545,133 @@ export function CommentLauncher() {
     setReplyDraft("");
   }
 
+  function animateCommentThread(
+    commentId: number,
+    opening: boolean,
+    startHeight = 0,
+    startVisual: { opacity: string; transform: string; marginTop: string } | null = null,
+  ) {
+    const thread = commentThreadRefs.current.get(commentId);
+    if (!thread) return;
+
+    const toggle = thread.closest(".comment-item")?.querySelector<HTMLElement>(".comment-reply-count-chevron");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof thread.animate !== "function") {
+      if (!opening) {
+        setExpandedCommentIds((current) => {
+          const next = new Set(current);
+          next.delete(commentId);
+          return next;
+        });
+        setClosingThreadIds((current) => {
+          const next = new Set(current);
+          next.delete(commentId);
+          return next;
+        });
+      }
+      return;
+    }
+
+    const fullHeight = thread.getBoundingClientRect().height;
+    const from = opening ? startHeight : startHeight || fullHeight;
+    const to = opening ? fullHeight : 0;
+    thread.style.overflow = "hidden";
+    const parentGap = Number.parseFloat(getComputedStyle(thread.parentElement!).rowGap) || 0;
+    const visual = startVisual ?? {
+      opacity: getComputedStyle(thread).opacity,
+      transform: getComputedStyle(thread).transform,
+      marginTop: getComputedStyle(thread).marginTop,
+    };
+    const frames: Keyframe[] = opening
+      ? [
+          { height: `${from}px`, opacity: from === 0 ? 0 : 1, transform: "translateY(-6px)" },
+          { height: `${to}px`, opacity: 1, transform: "translateY(0)" },
+        ]
+      : [
+          { height: `${from}px`, opacity: visual.opacity, transform: visual.transform, marginTop: visual.marginTop },
+          { offset: 0.72, opacity: 0 },
+          { height: "0px", opacity: 0, transform: "translateY(-4px)", marginTop: `${-parentGap}px` },
+        ];
+    const motion = thread.animate(frames, {
+      duration: 320,
+      easing: opening ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.4,0,.2,1)",
+      fill: opening ? "none" : "forwards",
+    });
+    commentThreadMotions.current.set(commentId, motion);
+    motion.finished.then(() => {
+      if (commentThreadMotions.current.get(commentId) !== motion) return;
+      commentThreadMotions.current.delete(commentId);
+      if (opening) {
+        thread.style.removeProperty("overflow");
+      } else {
+        setExpandedCommentIds((current) => {
+          const next = new Set(current);
+          next.delete(commentId);
+          return next;
+        });
+        setClosingThreadIds((current) => {
+          const next = new Set(current);
+          next.delete(commentId);
+          return next;
+        });
+      }
+    }).catch(() => {});
+    toggle?.animate(
+      [
+        { transform: `rotate(${opening ? 0 : 180}deg)` },
+        { transform: `rotate(${opening ? 180 : 0}deg)` },
+      ],
+      { duration: 280, easing: "cubic-bezier(.22,1,.36,1)" },
+    );
+  }
+
   function toggleThread(commentId: number) {
-    if (expandedCommentIds.has(commentId) && activeReplyId === commentId) {
+    const isClosing = closingThreadIds.has(commentId);
+    const isOpen = expandedCommentIds.has(commentId) && !isClosing;
+    const thread = commentThreadRefs.current.get(commentId);
+
+    if (isOpen && activeReplyId === commentId) {
       setActiveReplyId(null);
       setReplyDraft("");
       setEditingReplyId(null);
     }
-    setExpandedCommentIds((current) => {
-      const next = new Set(current);
-      if (next.has(commentId)) next.delete(commentId);
-      else next.add(commentId);
-      return next;
-    });
+
+    if (isOpen && !thread) {
+      setExpandedCommentIds((current) => {
+        const next = new Set(current);
+        next.delete(commentId);
+        return next;
+      });
+      return;
+    }
+
+    if (thread) {
+      const previousMotion = commentThreadMotions.current.get(commentId);
+      const startHeight = thread.getBoundingClientRect().height;
+      const computed = getComputedStyle(thread);
+      const startVisual = {
+        opacity: computed.opacity,
+        transform: computed.transform,
+        marginTop: computed.marginTop,
+      };
+      previousMotion?.cancel();
+      commentThreadMotions.current.delete(commentId);
+
+      if (isOpen) {
+        setClosingThreadIds((current) => new Set(current).add(commentId));
+        animateCommentThread(commentId, false, startHeight, startVisual);
+      } else {
+        setClosingThreadIds((current) => {
+          const next = new Set(current);
+          next.delete(commentId);
+          return next;
+        });
+        requestAnimationFrame(() => animateCommentThread(commentId, true, startHeight));
+      }
+      return;
+    }
+
+    setExpandedCommentIds((current) => new Set(current).add(commentId));
+    requestAnimationFrame(() => animateCommentThread(commentId, true, 0));
   }
 
   function syncReplyScroll() {
@@ -566,9 +680,9 @@ export function CommentLauncher() {
     const track = replyScrollTrackRef.current;
     const thumb = replyScrollThumbRef.current;
     if (!field || !wrap || !track || !thumb) return;
-    field.style.height = "auto";
-    field.style.height = `${Math.min(180, Math.max(44, field.scrollHeight))}px`;
+    field.style.height = "44px";
     const scrollable = field.scrollHeight > field.clientHeight + 1;
+    field.style.overflowY = scrollable ? "auto" : "hidden";
     wrap.classList.toggle("has-reply-scroll", scrollable);
     if (!scrollable) return;
     const trackHeight = track.clientHeight;
@@ -931,7 +1045,7 @@ export function CommentLauncher() {
                             <button
                               className="comment-reply-count"
                               type="button"
-                              aria-expanded={expandedCommentIds.has(comment.id)}
+                              aria-expanded={expandedCommentIds.has(comment.id) && !closingThreadIds.has(comment.id)}
                               onClick={() => toggleThread(comment.id)}
                             >
                               답글 {replyCount}개
@@ -957,8 +1071,14 @@ export function CommentLauncher() {
                           </button>
                           </div>
                         </div>
-                        {(expandedCommentIds.has(comment.id) || activeReplyId === comment.id) ? (
-                          <div className="comment-thread">
+                        {(expandedCommentIds.has(comment.id) || closingThreadIds.has(comment.id) || activeReplyId === comment.id) ? (
+                          <div
+                            ref={(element) => {
+                              if (element) commentThreadRefs.current.set(comment.id, element);
+                              else commentThreadRefs.current.delete(comment.id);
+                            }}
+                            className="comment-thread"
+                          >
                             {replies.length ? (
                               <div className="comment-replies">
                                 {replies.map((reply) => {
@@ -1044,7 +1164,7 @@ export function CommentLauncher() {
                                 <div className="comment-reply-footer">
                                   <span className="comment-character-count comment-reply-count-text"><span>{replyDraft.length}</span> / 1000</span>
                                   <button className="comment-reply-send send" type="submit" aria-disabled={!replyDraft.trim()} aria-label="답글 보내기">
-                                    <Image src="/comment/send.svg" alt="" width={20} height={20} />
+                                    <Img name="imgSendIcon.svg" />
                                   </button>
                                 </div>
                               </form>
