@@ -385,7 +385,21 @@ export function CommentLauncher() {
     return () => observer.disconnect();
   }, [activeReplyId, replyDraft]);
 
+  function resetCommentMessageHeight() {
+    const messageBox = messageRef.current?.closest(".comment-message-box") as HTMLElement | null;
+    if (!messageBox) return;
+
+    const currentHeight = messageBox.getBoundingClientRect().height;
+    const defaultHeight = 240;
+    if (Math.abs(currentHeight - defaultHeight) < 1) return;
+
+    messageBox.style.height = `${currentHeight}px`;
+    void messageBox.offsetHeight;
+    messageBox.style.height = `${defaultHeight}px`;
+  }
+
   function resetComposer() {
+    resetCommentMessageHeight();
     setIdentity("anonymous");
     setNickname("");
     setMessage("");
@@ -402,8 +416,7 @@ export function CommentLauncher() {
     setEditingReplyId(null);
     setActiveReplyId(null);
     setView("list");
-    setFormError("");
-    setFormErrorField(null);
+    setFormErrors({});
     setIsReturningToList(true);
     setIsReturnPending(true);
     if (returnPendingTimerRef.current) clearTimeout(returnPendingTimerRef.current);
@@ -547,8 +560,7 @@ export function CommentLauncher() {
     setNickname(comment.author);
     setMessage(comment.message);
     setSentiment(comment.sentiment ?? "");
-    setFormError("");
-    setFormErrorField(null);
+    setFormErrors({});
     openComposer(true);
   }
 

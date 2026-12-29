@@ -1593,6 +1593,7 @@ input {
 }
 
 .comment-compose-title em {
+  margin-left: 4px;
   color: #ff385c;
   font-weight: 500;
 }
@@ -1649,6 +1650,7 @@ input {
   flex: none;
   width: 14px;
   height: 16px;
+  transform: translateY(-1px);
 }
 
 .comment-compose-input {
@@ -1695,6 +1697,7 @@ input {
   flex-direction: column;
   overflow: hidden;
   resize: vertical;
+  transition: height 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .comment-message-field {
@@ -1763,6 +1766,10 @@ input {
   line-height: 30px;
 }
 
+.comment-compose-feeling .comment-choice-row span {
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+}
+
 .comment-choice-row label:hover input:not(:checked) + span {
   background: #fff;
 }
@@ -1770,6 +1777,24 @@ input {
 .comment-compose-feeling .comment-choice-row input:checked + span {
   background: #fff;
   color: #ff385c;
+}
+
+@media (hover: hover) {
+  .comment-compose-feeling .comment-choice-row label:hover input:not(:checked) + span {
+    border-color: #999;
+    background: #fff;
+    color: #666;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-message-box {
+    transition: none;
+  }
+
+  .comment-compose-feeling .comment-choice-row span {
+    transition: none;
+  }
 }
 
 .comment-compose-footer {
