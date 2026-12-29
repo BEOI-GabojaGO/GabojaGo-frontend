@@ -1207,7 +1207,11 @@ input {
 }
 
 .comment-item-top {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
   align-items: flex-start;
+  gap: 8px;
 }
 
 .comment-text-stack {
@@ -1300,6 +1304,29 @@ input {
   font-weight: 500;
 }
 
+.comment-item-actions .comment-action-icon,
+.comment-thread-like .comment-action-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.comment-like-off-icon path,
+.comment-item-actions .comment-reply-icon path,
+.comment-thread-like .comment-like-off-icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.comment-like-on-icon path {
+  fill: currentColor;
+  stroke: none;
+}
+
 .comment-like-visual {
   position: relative;
   display: block;
@@ -1364,6 +1391,18 @@ input {
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2) rotate(-18deg); }
 }
 
+@keyframes comment-like-pop {
+  0% { transform: scale(0.78) rotate(0deg); }
+  30% { transform: scale(1.18) rotate(-10deg); }
+  58% { transform: scale(1.04) rotate(3deg); }
+  78% { transform: scale(1.02) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.comment-like.is-animating .comment-action-icon {
+  animation: comment-like-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .comment-like.is-activating .comment-like-visual {
   animation: comment-like-spring 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1405,10 +1444,10 @@ input {
 .comment-reply-count:focus-visible,
 .comment-item-actions button:focus-visible {
   outline: 2px solid #ff385c;
-  outline-offset: 3px;
+  outline-offset: 4px;
 }
 
-.comment-reply img {
+.comment-reply .comment-action-icon {
   width: 20px;
   height: 20px;
 }
@@ -1850,8 +1889,7 @@ input {
 
 .comment-panel.is-returning-to-list .comment-intro,
 .comment-panel.is-returning-to-list .comment-toolbar,
-.comment-panel.is-returning-to-list .comment-list > *,
-.comment-panel.is-returning-to-list .comment-panel-content > .comment-panel-footer {
+.comment-panel.is-returning-to-list .comment-list > * {
   animation: comment-compose-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--comment-item-delay, 0ms) both;
 }
 
@@ -2059,6 +2097,7 @@ input {
   .comment-panel.is-composing :is(.comment-compose-reset, .comment-compose-title, .comment-nickname-reveal, .comment-message-field, .comment-compose-feeling, .comment-compose-footer > button),
   .comment-panel.is-returning-to-list :is(.comment-intro, .comment-toolbar, .comment-list > *, .comment-panel-footer),
   .comment-list.is-sort-revealing .comment-item,
+  .comment-like.is-animating .comment-action-icon,
   .comment-like.is-activating .comment-like-visual,
   .comment-like.is-activating .comment-like-off-icon,
   .comment-like.is-activating .comment-like-on-icon {

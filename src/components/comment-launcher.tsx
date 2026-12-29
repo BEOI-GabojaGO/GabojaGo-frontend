@@ -123,6 +123,28 @@ const DEMO_COMMENTS: DemoComment[] = [
   },
 ];
 
+function CommentLikeIcons() {
+  return (
+    <>
+      <svg className="comment-action-icon comment-like-off-icon" viewBox="0 0 20 20" focusable="false">
+        <path d="M6.5 8.5H5a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 5 16.5h1.5v-8Z" />
+        <path d="M6.5 8.5h.9c.35 0 .67-.2.83-.51l2.05-4.1c.18-.35.53-.56.91-.56a2 2 0 0 1 1.92 2.59L12.4 8.5H15a1.5 1.5 0 0 1 1.43 1.95l-1.34 4.3a2.1 2.1 0 0 1-2 1.75H6.5" />
+      </svg>
+      <svg className="comment-action-icon comment-like-on-icon" viewBox="0 0 20 20" focusable="false">
+        <path d="M3 10.5V15.5C3 16.327 3.673 17 4.5 17H6V9H4.5C3.673 9 3 9.673 3 10.5ZM16.571 8.815C16.3862 8.56104 16.1436 8.35468 15.8634 8.21297C15.5831 8.07126 15.2731 7.99826 14.959 8H11.526L11.99 5.68C12.0551 5.35496 12.0473 5.01951 11.967 4.69786C11.8868 4.37621 11.7362 4.07638 11.526 3.82C11.3164 3.56318 11.0522 3.35632 10.7526 3.21448C10.453 3.07263 10.1255 2.99936 9.794 3C9.35 3 8.955 3.298 8.843 3.693L8.379 4.979C8.01659 5.98117 7.55497 6.94462 7.001 7.855V17H13.398C13.8247 17.0016 14.2405 16.8659 14.5843 16.6131C14.928 16.3603 15.1814 16.0038 15.307 15.596L16.869 10.596C16.9641 10.2968 16.9867 9.97922 16.9349 9.66955C16.883 9.35988 16.7583 9.06698 16.571 8.815Z" />
+      </svg>
+    </>
+  );
+}
+
+function CommentReplyIcon() {
+  return (
+    <svg className="comment-action-icon comment-reply-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M5.333 4.5h9.334a1.833 1.833 0 0 1 1.833 1.833v6.334a1.833 1.833 0 0 1-1.833 1.833h-2.914l-5.17 3.64V14.5h-1.25A1.833 1.833 0 0 1 3.5 12.667V6.333A1.833 1.833 0 0 1 5.333 4.5Z" />
+    </svg>
+  );
+}
+
 export function CommentLauncher() {
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<CommentView>("list");
@@ -133,12 +155,14 @@ export function CommentLauncher() {
   const [isLauncherScrollHidden, setIsLauncherScrollHidden] = useState(false);
   const [likedCommentIds, setLikedCommentIds] = useState<Set<number>>(() => new Set());
   const [likeAnimationId, setLikeAnimationId] = useState<number | null>(null);
+  const [likeAnimationMode, setLikeAnimationMode] = useState<"activating" | "animating" | null>(null);
   const [submittedComments, setSubmittedComments] = useState<DemoComment[]>([]);
   const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [localReplies, setLocalReplies] = useState<Record<number, CommentReply[]>>({});
   const [likedReplyIds, setLikedReplyIds] = useState<Set<string>>(() => new Set());
   const [likeAnimationReplyId, setLikeAnimationReplyId] = useState<string | null>(null);
+  const [likeAnimationReplyMode, setLikeAnimationReplyMode] = useState<"activating" | "animating" | null>(null);
   const [deletedReplyIds, setDeletedReplyIds] = useState<Set<string>>(() => new Set());
   const [editedReplies, setEditedReplies] = useState<Record<string, Partial<CommentReply>>>({});
   const [openMoreReplyId, setOpenMoreReplyId] = useState<string | null>(null);
@@ -451,6 +475,8 @@ export function CommentLauncher() {
   }
 
   function toggleLike(commentId: number) {
+    const comment = comments.find((entry) => entry.id === commentId);
+    const wasLiked = comment ? isCommentLiked(comment) : likedCommentIds.has(commentId);
     setLikedCommentIds((current) => {
       const next = new Set(current);
       if (next.has(commentId)) next.delete(commentId);
@@ -459,8 +485,12 @@ export function CommentLauncher() {
     });
 
     setLikeAnimationId(commentId);
+    setLikeAnimationMode(wasLiked ? "animating" : "activating");
     if (likeAnimationTimerRef.current) clearTimeout(likeAnimationTimerRef.current);
-    likeAnimationTimerRef.current = setTimeout(() => setLikeAnimationId(null), 520);
+    likeAnimationTimerRef.current = setTimeout(() => {
+      setLikeAnimationId(null);
+      setLikeAnimationMode(null);
+    }, 520);
   }
 
   function handleCommentListScroll() {
@@ -597,6 +627,7 @@ export function CommentLauncher() {
   }
 
   function toggleReplyLike(reply: CommentReply) {
+    const wasLiked = isReplyLiked(reply);
     setLikedReplyIds((current) => {
       const next = new Set(current);
       if (next.has(reply.id)) next.delete(reply.id);
@@ -604,8 +635,12 @@ export function CommentLauncher() {
       return next;
     });
     setLikeAnimationReplyId(reply.id);
+    setLikeAnimationReplyMode(wasLiked ? "animating" : "activating");
     if (replyLikeAnimationTimerRef.current) clearTimeout(replyLikeAnimationTimerRef.current);
-    replyLikeAnimationTimerRef.current = setTimeout(() => setLikeAnimationReplyId(null), 520);
+    replyLikeAnimationTimerRef.current = setTimeout(() => {
+      setLikeAnimationReplyId(null);
+      setLikeAnimationReplyMode(null);
+    }, 520);
   }
 
   function handleReplyMenu(reply: CommentReply, parentId: number, action: "edit" | "delete") {
@@ -852,11 +887,18 @@ export function CommentLauncher() {
                   const replyCount = getReplyCount(comment);
                   const visibleLikes = getVisibleLikes(comment);
                   const replies = getCommentReplies(comment);
+                  const precedingDateDividers = sortOrder === "newest"
+                    ? sortedComments.slice(0, index).filter((item) => item.id === 2).length
+                    : 0;
+                  const returnItemIndex = index + precedingDateDividers;
                   return (
                     <Fragment key={comment.id}>
                     <article
                       className="comment-item"
-                      style={{ "--comment-sort-delay": `${40 + Math.min(index, 16) * 45}ms` } as CSSProperties}
+                      style={{
+                        "--comment-sort-delay": `${40 + Math.min(index, 16) * 45}ms`,
+                        "--comment-item-delay": `${180 + Math.min(returnItemIndex, 6) * 45}ms`,
+                      } as CSSProperties}
                     >
                       <div className="comment-avatar" aria-hidden="true">
                         <Image src={comment.avatar} alt="" width={40} height={40} />
@@ -865,6 +907,7 @@ export function CommentLauncher() {
                         <div className="comment-item-top">
                           <div className="comment-text-stack">
                             <strong className="comment-author">{comment.author}</strong>
+                            <p className="comment-item-content">{comment.message}</p>
                             <time className="comment-date">{comment.date}</time>
                           </div>
                           {(comment.id === 1 || comment.id === 2 || submittedComments.some((entry) => entry.id === comment.id)) && (
@@ -883,13 +926,6 @@ export function CommentLauncher() {
                             </div>
                           )}
                         </div>
-                        <p className="comment-item-content">{comment.message}</p>
-                        {(comment.category || comment.sentiment) && (
-                          <div className="comment-meta">
-                            {comment.category && <span>{comment.category}</span>}
-                            {comment.sentiment && <span>{comment.sentiment}</span>}
-                          </div>
-                        )}
                         <div className="comment-item-bottom">
                           {replyCount > 0 && (
                             <button
@@ -904,20 +940,19 @@ export function CommentLauncher() {
                           )}
                           <div className="comment-item-actions">
                           <button
-                            className={`comment-like${isLiked ? " is-liked" : ""}${likeAnimationId === comment.id ? " is-activating" : ""}`}
+                            className={`comment-like${isLiked ? " is-liked" : ""}${likeAnimationId === comment.id && likeAnimationMode ? ` is-${likeAnimationMode}` : ""}`}
                             type="button"
                             aria-pressed={isLiked}
                             aria-label={`${comment.author}의 의견에 공감`}
                             onClick={() => toggleLike(comment.id)}
                           >
                             <span className="comment-like-visual" aria-hidden="true">
-                              <Image className="comment-like-off-icon" src="/comment/like-off.svg" alt="" width={20} height={20} />
-                              <Image className="comment-like-on-icon" src="/comment/like-on.svg" alt="" width={20} height={20} />
+                              <CommentLikeIcons />
                             </span>
                             <span className="comment-like-copy"><span>공감</span><strong>{visibleLikes}</strong></span>
                           </button>
                           <button className="comment-reply" type="button" onClick={() => toggleReply(comment.id)} aria-label="답글 작성">
-                            <Image src="/comment/reply.svg" alt="" width={20} height={20} />
+                            <CommentReplyIcon />
                             <span>답글</span>
                           </button>
                           </div>
@@ -956,8 +991,8 @@ export function CommentLauncher() {
                                           )}
                                         </div>
                                         <div className="comment-thread-actions">
-                                          <button className={`comment-thread-like comment-like${replyLiked ? " is-liked" : ""}${likeAnimationReplyId === reply.id ? " is-activating" : ""}`} type="button" aria-pressed={replyLiked} aria-label="답글 공감" onClick={() => toggleReplyLike(reply)}>
-                                            <span className="comment-like-visual" aria-hidden="true"><Image className="comment-like-off-icon" src="/comment/like-off.svg" alt="" width={20} height={20} /><Image className="comment-like-on-icon" src="/comment/like-on.svg" alt="" width={20} height={20} /></span>
+                                          <button className={`comment-thread-like comment-like${replyLiked ? " is-liked" : ""}${likeAnimationReplyId === reply.id && likeAnimationReplyMode ? ` is-${likeAnimationReplyMode}` : ""}`} type="button" aria-pressed={replyLiked} aria-label="답글 공감" onClick={() => toggleReplyLike(reply)}>
+                                            <span className="comment-like-visual" aria-hidden="true"><CommentLikeIcons /></span>
                                             <span>공감</span><strong>{getReplyLikes(reply)}</strong>
                                           </button>
                                         </div>
@@ -1023,7 +1058,11 @@ export function CommentLauncher() {
                       </div>
                     </article>
                     {sortOrder === "newest" && comment.id === 2 && (
-                      <div className="comment-date-divider" aria-hidden="true">
+                      <div
+                        className="comment-date-divider"
+                        aria-hidden="true"
+                        style={{ "--comment-item-delay": `${180 + Math.min(returnItemIndex + 1, 6) * 45}ms` } as CSSProperties}
+                      >
                         <span className="comment-date-chip"><Image src="/comment/calendar.svg" alt="" width={16} height={16} /><time>2026.05.01</time></span>
                       </div>
                     )}
