@@ -156,8 +156,7 @@ export function CommentLauncher() {
   const [nickname, setNickname] = useState("");
   const [message, setMessage] = useState("");
   const [sentiment, setSentiment] = useState("");
-  const [formError, setFormError] = useState("");
-  const [formErrorField, setFormErrorField] = useState<"nickname" | "message" | null>(null);
+  const [formErrors, setFormErrors] = useState<{ nickname?: string; message?: string }>({});
   const identityRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -391,8 +390,7 @@ export function CommentLauncher() {
     setNickname("");
     setMessage("");
     setSentiment("");
-    setFormError("");
-    setFormErrorField(null);
+    setFormErrors({});
   }
 
   function returnToList() {
@@ -654,17 +652,15 @@ export function CommentLauncher() {
     const trimmedMessage = message.trim();
     const trimmedNickname = nickname.trim();
 
-    if (!trimmedMessage) {
-      setFormError("의견을 입력해 주세요.");
-      setFormErrorField("message");
-      messageRef.current?.focus();
-      return;
-    }
-
-    if (identity === "nickname" && !trimmedNickname) {
-      setFormError("닉네임을 입력해 주세요.");
-      setFormErrorField("nickname");
-      nicknameRef.current?.focus();
+    const missingNickname = identity === "nickname" && !trimmedNickname;
+    const missingMessage = !trimmedMessage;
+    if (missingNickname || missingMessage) {
+      setFormErrors({
+        nickname: missingNickname ? "닉네임을 입력해 주세요." : undefined,
+        message: missingMessage ? "의견을 입력해 주세요." : undefined,
+      });
+      if (missingNickname) nicknameRef.current?.focus();
+      else messageRef.current?.focus();
       return;
     }
 
@@ -1053,7 +1049,10 @@ export function CommentLauncher() {
                       name="identity"
                       value="anonymous"
                       checked={identity === "anonymous"}
-                      onChange={() => { setIdentity("anonymous"); setFormErrorField(null); }}
+                      onChange={() => {
+                        setIdentity("anonymous");
+                        setFormErrors((current) => ({ ...current, nickname: undefined }));
+                      }}
                     />
                     <span>익명</span>
                   </label>
@@ -1063,7 +1062,7 @@ export function CommentLauncher() {
                       name="identity"
                       value="nickname"
                       checked={identity === "nickname"}
-                      onChange={() => { setIdentity("nickname"); setFormErrorField(null); }}
+                      onChange={() => setIdentity("nickname")}
                     />
                     <span>닉네임</span>
                   </label>
@@ -1083,16 +1082,17 @@ export function CommentLauncher() {
                       value={nickname}
                       onChange={(event) => {
                         setNickname(event.target.value.slice(0, 20));
-                        if (formErrorField === "nickname") setFormErrorField(null);
+                        if (formErrors.nickname) setFormErrors((current) => ({ ...current, nickname: undefined }));
                       }}
                       maxLength={20}
                       disabled={identity !== "nickname"}
                       placeholder="닉네임을 입력해주세요."
-                      aria-invalid={formErrorField === "nickname"}
+                      aria-invalid={Boolean(formErrors.nickname)}
+                      aria-describedby={formErrors.nickname ? "comment-author-error" : undefined}
                     />
                   </div>
-                  <div className={`comment-required-feedback${formErrorField === "nickname" ? " is-visible" : ""}`} aria-hidden={formErrorField !== "nickname"}>
-                    <div className="comment-required-feedback-inner"><p className="comment-required-error" role="alert">{formError}</p></div>
+                  <div className={`comment-required-feedback${formErrors.nickname ? " is-visible" : ""}`} aria-hidden={!formErrors.nickname}>
+                    <div className="comment-required-feedback-inner"><p id="comment-author-error" className="comment-required-error" role="alert">{formErrors.nickname}</p></div>
                   </div>
                 </div>
               </div>
@@ -1104,20 +1104,20 @@ export function CommentLauncher() {
                     value={message}
                     onChange={(event) => {
                       setMessage(event.target.value);
-                      if (formErrorField === "message") setFormErrorField(null);
+                      if (formErrors.message) setFormErrors((current) => ({ ...current, message: undefined }));
                     }}
                     maxLength={1000}
                     placeholder="의견을 자유롭게 말해주세요."
                     aria-label="의견을 자유롭게 말해주세요."
-                    aria-invalid={formErrorField === "message"}
-                    aria-describedby={formErrorField === "message" ? "comment-message-count comment-message-error" : "comment-message-count"}
+                    aria-invalid={Boolean(formErrors.message)}
+                    aria-describedby={formErrors.message ? "comment-message-count comment-message-error" : "comment-message-count"}
                   />
                   <span className="comment-character-count" id="comment-message-count">
                     {message.length} / 1000
                   </span>
                 </div>
-                <div className={`comment-required-feedback${formErrorField === "message" ? " is-visible" : ""}`} aria-hidden={formErrorField !== "message"}>
-                  <div className="comment-required-feedback-inner"><p id="comment-message-error" className="comment-required-error" role="alert">{formError}</p></div>
+                <div className={`comment-required-feedback${formErrors.message ? " is-visible" : ""}`} aria-hidden={!formErrors.message}>
+                  <div className="comment-required-feedback-inner"><p id="comment-message-error" className="comment-required-error" role="alert">{formErrors.message}</p></div>
                 </div>
               </div>
               </div>

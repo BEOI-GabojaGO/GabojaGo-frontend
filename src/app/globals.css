@@ -1670,6 +1670,11 @@ input {
   border-color: #aaa;
 }
 
+.comment-compose-input:has([aria-invalid="true"]) {
+  border-color: #ff385c;
+  background: #fff;
+}
+
 .comment-nickname .comment-compose-input input {
   width: 100%;
   height: 51px;
