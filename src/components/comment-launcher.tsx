@@ -158,6 +158,7 @@ export function CommentLauncher() {
   const [sentiment, setSentiment] = useState("");
   const [formError, setFormError] = useState("");
   const [formErrorField, setFormErrorField] = useState<"nickname" | "message" | null>(null);
+  const identityRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const sortTriggerRef = useRef<HTMLButtonElement>(null);
@@ -354,10 +355,21 @@ export function CommentLauncher() {
   }, [isSortMenuOpen]);
 
   useEffect(() => {
-    if (isOpen && view === "compose") {
-      if (identity === "nickname") nicknameRef.current?.focus();
-      else messageRef.current?.focus();
-    }
+    if (!isOpen || view !== "compose") return;
+    const toggle = identityRef.current;
+    if (!toggle) return;
+
+    const syncIndicator = () => {
+      const selected = toggle.querySelector<HTMLInputElement>("input:checked")?.closest("label");
+      if (!selected || !selected.offsetWidth) return;
+      toggle.style.setProperty("--identity-width", `${selected.offsetWidth}px`);
+      toggle.style.setProperty("--identity-offset", `${selected.offsetLeft - 2}px`);
+    };
+
+    const observer = new ResizeObserver(syncIndicator);
+    toggle.querySelectorAll("label").forEach((label) => observer.observe(label));
+    syncIndicator();
+    return () => observer.disconnect();
   }, [identity, isOpen, view]);
 
   useEffect(() => {
@@ -1029,11 +1041,12 @@ export function CommentLauncher() {
               <button className="comment-compose-reset" type="button" onClick={resetComposer}>
                 초기화
               </button>
+              <div className="comment-compose-fields">
               <div className="comment-compose-title">
                 <label className="comment-field-title" htmlFor="comment-message">
                   의견을 자유롭게 말해주세요! <em>필수</em>
                 </label>
-                <div className="comment-identity" role="radiogroup" aria-label="작성자 표시">
+                <div ref={identityRef} className="comment-identity trip-types" role="radiogroup" aria-label="작성자 표시">
                   <label>
                     <input
                       type="radio"
@@ -1062,7 +1075,7 @@ export function CommentLauncher() {
                 inert={identity !== "nickname"}
               >
                 <div className="comment-nickname">
-                  <label htmlFor="comment-author">닉네임 <em>필수</em></label>
+                  <label htmlFor="comment-author">닉네임 <Image src="/comment/compose-help.svg" alt="" title="닉네임은 표시되는 이름입니다." width={14} height={16} /></label>
                   <div className="comment-compose-input">
                     <input
                       ref={nicknameRef}
@@ -1106,6 +1119,7 @@ export function CommentLauncher() {
                 <div className={`comment-required-feedback${formErrorField === "message" ? " is-visible" : ""}`} aria-hidden={formErrorField !== "message"}>
                   <div className="comment-required-feedback-inner"><p id="comment-message-error" className="comment-required-error" role="alert">{formError}</p></div>
                 </div>
+              </div>
               </div>
               <fieldset className="comment-compose-feeling">
                 <legend>전반적인 경험은 어떠셨나요? <small>(선택)</small></legend>

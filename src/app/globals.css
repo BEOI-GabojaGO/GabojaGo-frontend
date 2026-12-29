@@ -1574,6 +1574,11 @@ input {
   padding: 30px 30px 144px;
 }
 
+.comment-compose-fields {
+  display: grid;
+  gap: 0;
+}
+
 .comment-compose-view {
   position: relative;
 }
@@ -1606,8 +1611,9 @@ input {
 .comment-nickname-reveal .comment-nickname {
   display: grid;
   min-height: 0;
-  gap: 10px;
-  overflow: hidden;
+  gap: 0;
+  overflow: visible;
+  padding-bottom: 0;
   opacity: 0;
   transform: translateY(-8px);
   transition: opacity 180ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1635,6 +1641,16 @@ input {
   line-height: 1.6;
 }
 
+.comment-nickname > label {
+  margin-bottom: 10px;
+}
+
+.comment-nickname label img {
+  flex: none;
+  width: 14px;
+  height: 16px;
+}
+
 .comment-compose-input {
   position: relative;
   border: 1px solid rgb(0 0 0 / 10%);
@@ -1645,12 +1661,12 @@ input {
 
 .comment-compose-input:hover,
 .comment-compose-input:focus-within,
-.comment-compose-input:has(input:not(:placeholder-shown)) {
+.comment-compose-input:has(:is(input, textarea):not(:placeholder-shown)) {
   background: #fff;
 }
 
-.comment-nickname .comment-compose-input:focus-within,
-.comment-message-box:focus-within {
+.comment-compose-input:hover,
+.comment-compose-input:focus-within {
   border-color: #aaa;
 }
 
@@ -1676,6 +1692,12 @@ input {
   resize: vertical;
 }
 
+.comment-message-field {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
 .comment-message-box textarea {
   width: 100%;
   min-height: 0;
@@ -1691,6 +1713,10 @@ input {
   line-height: 1.8;
   outline: 0;
   resize: none;
+}
+
+.comment-message-box textarea:focus {
+  box-shadow: none;
 }
 
 .comment-message-box textarea::placeholder,
@@ -1736,6 +1762,11 @@ input {
   background: #fff;
 }
 
+.comment-compose-feeling .comment-choice-row input:checked + span {
+  background: #fff;
+  color: #ff385c;
+}
+
 .comment-compose-footer {
   position: absolute;
   right: 0;
@@ -1770,11 +1801,14 @@ input {
 
 .comment-panel.is-composing .comment-compose-reset,
 .comment-panel.is-composing .comment-compose-title,
-.comment-panel.is-composing .comment-nickname-reveal.is-expanded,
 .comment-panel.is-composing .comment-message-field,
 .comment-panel.is-composing .comment-compose-feeling,
 .comment-panel.is-composing .comment-compose-footer > button {
   animation: comment-compose-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--compose-delay, 0ms) both;
+}
+
+.comment-panel.is-composing .comment-nickname-reveal.is-expanded {
+  animation: comment-nickname-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--compose-delay, 0ms) both;
 }
 
 .comment-panel.is-composing .comment-compose-reset { --compose-delay: 60ms; }
@@ -1799,54 +1833,74 @@ input {
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+@keyframes comment-nickname-enter {
+  from { opacity: 0; transform: translate3d(0, -10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
 .comment-identity {
   position: relative;
   width: max-content;
-  gap: 0;
-  padding: 0;
+  height: 40px;
+  gap: 4px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 12px;
   overflow: hidden;
-  background: #f6f6f6;
+  background: #eee;
+  isolation: isolate;
 }
 
 .comment-identity::before {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  top: 2px;
+  left: 2px;
   z-index: 0;
-  width: 48px;
-  border-radius: 999px;
+  width: var(--identity-width, 46px);
+  height: 36px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
   content: "";
-  transform: translateX(0);
+  transform: translateX(var(--identity-offset, 0px));
   transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.comment-identity:has(input[value="nickname"]:checked)::before {
-  width: 64px;
-  transform: translateX(48px);
+.comment-identity:has(input:checked)::before {
+  width: var(--identity-width, 46px);
+  transform: translateX(var(--identity-offset, 0px));
 }
 
 .comment-identity label {
+  position: relative;
   z-index: 1;
-  width: 48px;
-}
-
-.comment-identity label:last-child {
-  width: 64px;
+  display: block;
+  width: auto;
+  height: 36px;
 }
 
 .comment-identity span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 100%;
   padding: 8px;
-  color: #666;
+  box-sizing: border-box;
+  border-radius: 10px;
+  color: #aaa;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0;
+  white-space: nowrap;
   text-align: center;
-  transition: color 240ms ease;
+  transition: color 180ms ease-out;
 }
 
 .comment-identity input:checked + span {
   background: transparent;
-  color: #ff385c;
+  color: #333;
   box-shadow: none;
 }
 
@@ -1919,6 +1973,23 @@ input {
 
   .comment-identity span {
     padding: 5px 6px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .comment-identity {
+    width: 86px;
+    height: 34px;
+    gap: 2px;
+  }
+
+  .comment-identity label {
+    width: 40px;
+    height: 30px;
+  }
+
+  .comment-identity::before {
+    height: 30px;
   }
 
   .comment-choice-row {
