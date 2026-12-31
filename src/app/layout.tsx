@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import { CommentLauncher } from "@/components/comment-launcher";
 import { RouteTransitionLoader } from "@/components/route-transition-loader";
 import { SiteLoader } from "@/components/site-loader";
 import "./globals.css";
@@ -36,6 +37,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         <SiteLoader label="가보자GO 페이지를 불러오는 중" />
         <RouteTransitionLoader />
         {children}
+        <CommentLauncher />
       </body>
     </html>
   );
